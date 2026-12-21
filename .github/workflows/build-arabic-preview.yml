@@ -25,7 +25,7 @@ jobs:
       - name: Pin the reviewed Arabic preview source
         shell: pwsh
         env:
-          REVIEWED_SOURCE: '9eafda7f34b25875192cdee9d6337e6b87751f5a'
+          REVIEWED_SOURCE: 'e6b8c0e5c46849b2cdf5186656fe9fb354bc5ffb'
         run: |
           $actual = git rev-parse HEAD^
           if ($LASTEXITCODE -ne 0 -or $actual -cne $env:REVIEWED_SOURCE) { throw 'Unexpected preview source' }
@@ -117,7 +117,7 @@ jobs:
           $gate = $LASTEXITCODE
           if ($gate -eq 0) { return }
           @'
-          import os, pathlib, re, shutil, subprocess, uuid
+          import json, os, pathlib, re, shutil, subprocess, uuid
           root = pathlib.Path.cwd()
           cache = root / ".cache"
           log_pattern = re.compile(r"settings: (?:page ready|.*(?:failed|ready|shutdown|close|browser|controller))|interface language changed|process exiting|\bPANIC\b|unhandled exception|\bcrash\b", re.I)
@@ -155,6 +155,105 @@ jobs:
               except subprocess.TimeoutExpired:
                   print(f"Diagnostic {label}: timed out")
               excerpts(stage)
+
+          def replay_stage(label):
+              if not stages:
+                  return None
+              original = stages[0]
+              try:
+                  config_text = (original / "config" / "config.json").read_text(encoding="utf-8")
+                  script_text = (original / "languages.txt").read_text(encoding="utf-8")
+                  config = json.loads(config_text)
+                  languages = ("en", "ja", "zh-TW", "ko", "de", "fr", "es", "pt-BR", "ru", "it", "tr", "ar", "zh-CN")
+                  def isolated(settings):
+                      return (settings["autostart"] is False and settings["hideRealIcons"] is False
+                              and settings["peek"]["enabled"] is False and settings["quickHide"]["enabled"] is False)
+                  assert isolated(config["settings"]) and config["settings"]["language"] == "zh-CN"
+                  assert config["layouts"][0]["fences"][0]["title"] == "名称 {1} custom"
+                  lines = script_text.splitlines()
+                  assert lines[0] == "sleep 1200" and lines[-2:] == ["sleep 700", "exit"]
+                  assert len(lines) == 2 * len(languages) + 3
+                  for i, tag in enumerate(languages):
+                      pos = 1 + 2 * i
+                      assert lines[pos].startswith("message ") and lines[pos + 1] == "sleep 180"
+                      msg = json.loads(lines[pos][len("message "):])
+                      assert msg["type"] == "patchSettings"
+                      assert isolated(msg["settings"]) and msg["settings"]["language"] == tag
+              except (OSError, UnicodeError, ValueError, AssertionError, KeyError, IndexError, TypeError):
+                  print(f"Diagnostic {label}: original replay fixture unavailable or unexpected; skipped")
+                  return None
+              instance = "locale-diagnostic-" + uuid.uuid4().hex[:12]
+              stage = cache / instance
+              (stage / "config").mkdir(parents=True)
+              for name in ("pecofence.exe", "pecofence-watchdog.exe", "pecofence-shell.exe"):
+                  shutil.copyfile(source / name, stage / name)
+              shutil.copyfile(root / "third_party" / "webview2" / "WebView2Loader.x64.dll", stage / "WebView2Loader.dll")
+              (stage / "config" / "config.json").write_text(config_text, encoding="utf-8")
+              (stage / "languages.txt").write_text(script_text, encoding="utf-8")
+              env = dict(os.environ, PECOFENCE_INSTANCE=instance,
+                         LOCALAPPDATA=str(stage / "local-appdata"), APPDATA=str(stage / "roaming-appdata"),
+                         RUST_LOG="info,pecofence::settings_host=debug")
+              return stage, env
+
+          replay = replay_stage("language switches without WebView2")
+          if replay:
+              stage, env = replay
+              try:
+                  result = subprocess.run([str(stage / "pecofence.exe"), "--portable", "--no-hide-icons",
+                                           "--test-script", str(stage / "languages.txt"), "--exit-after", "18000"],
+                                          cwd=stage, env=env, timeout=25, creationflags=subprocess.CREATE_NO_WINDOW)
+                  print(f"Diagnostic language switches without WebView2: exit 0x{result.returncode & 0xffffffff:08X}")
+              except subprocess.TimeoutExpired:
+                  print("Diagnostic language switches without WebView2: timed out")
+              excerpts(stage)
+
+          # Only use the debugger already installed on this hosted Windows image. Do
+          # not follow child processes or publish a dump, debugger log, paths or raw addresses.
+          debugger_paths = [pathlib.Path(os.environ[key]) / "Windows Kits" / "10" / "Debuggers" / "x64" / "cdb.exe"
+                            for key in ("ProgramFiles(x86)", "ProgramFiles") if os.environ.get(key)]
+          cdb = next((p for p in debugger_paths if p.is_file()), None)
+          if cdb is None:
+              print("Diagnostic CDB replay: Windows SDK x64 debugger unavailable; skipped")
+          else:
+              replay = replay_stage("CDB faulting-thread stack")
+              if replay:
+                  stage, env = replay
+                  commands = stage / "cdb-commands.txt"
+                  commands.write_text('sxe -c ".echo PECO_STACK_START; knL 0x18; .echo PECO_STACK_END; q" 0xe0464645\ng\n', encoding="ascii")
+                  # Absolute local PDB path; do not fetch or publish symbols from any service.
+                  env.pop("_NT_ALT_SYMBOL_PATH", None)
+                  env["_NT_SYMBOL_PATH"] = str(source)
+                  env.pop("_NT_SOURCE_PATH", None)
+                  argv = [str(cdb), "-G", "-noshell", "-y", str(source), "-cf", str(commands),
+                          str(stage / "pecofence.exe"), "--portable", "--no-hide-icons", "--open-settings",
+                          "--test-script", str(stage / "languages.txt"), "--exit-after", "18000"]
+                  output = ""
+                  try:
+                      result = subprocess.run(argv, cwd=stage, env=env, timeout=40,
+                                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                              stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
+                      output = result.stdout.decode("utf-8", errors="replace")
+                      print(f"Diagnostic CDB replay: debugger exit 0x{result.returncode & 0xffffffff:08X}")
+                  except subprocess.TimeoutExpired as error:
+                      # subprocess.run terminates this debugger; Win32's default
+                      # kill-on-debugger-exit only ends its dedicated debuggee.
+                      output = (error.output or b"").decode("utf-8", errors="replace")
+                      print("Diagnostic CDB replay: timed out")
+                  active = False
+                  frames = []
+                  for line in output.splitlines():
+                      if line.strip() == "PECO_STACK_START":
+                          active = True
+                      elif line.strip() == "PECO_STACK_END":
+                          break
+                      elif active:
+                          match = re.search(r"(?<![A-Za-z0-9_])[A-Za-z][A-Za-z0-9_.-]{0,60}(?:![A-Za-z0-9_?@$:<>,.~*()+-]{1,150}(?:\+0x[0-9a-fA-F]+)?|\+0x[0-9a-fA-F]+)(?![A-Za-z0-9_])", line)
+                          if match:
+                              frames.append(match.group(0))
+                  print(f"Diagnostic CDB whitelisted faulting-thread frames: {min(len(frames), 24)}")
+                  for frame in frames[:24]:
+                      print("PecoFence QA frame:", frame)
+                  excerpts(stage)
           '@ | python -
           try {
             $events = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000; StartTime=$started} -ErrorAction Stop
