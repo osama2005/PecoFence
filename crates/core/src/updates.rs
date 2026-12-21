@@ -177,6 +177,7 @@ pub const RAW_BASE: &str = "https://raw.githubusercontent.com/";
 pub fn store_notes_url(raw_base: &str, version: &str, ui_language: &str) -> Option<String> {
     let file = match ui_language {
         "en" => "en-US",
+        "ar" => "ar",
         "zh-CN" | "zh-TW" | "ja" | "ko" | "de" | "fr" | "es" | "it" | "pt-BR" | "ru" | "tr" => {
             ui_language
         }
