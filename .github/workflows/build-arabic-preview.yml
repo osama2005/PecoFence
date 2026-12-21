@@ -1,0 +1,112 @@
+name: Windows Arabic preview (one-off)
+
+on:
+  push:
+    branches: [arabic-preview-windows-build]
+    paths: ['.github/workflows/build-arabic-preview.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pecofence-arabic-preview-windows
+  cancel-in-progress: true
+
+jobs:
+  portable:
+    if: github.repository == 'osama2005/PecoFence'
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Pin the reviewed Arabic preview source
+        shell: pwsh
+        env:
+          REVIEWED_SOURCE: 'c24cf7aa47c1839203e7922fa640c2d152720ad4'
+        run: |
+          $actual = git rev-parse HEAD^
+          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:REVIEWED_SOURCE) { throw 'Unexpected preview source' }
+          $changed = @(git diff-tree --no-commit-id --name-only -r HEAD)
+          if ($LASTEXITCODE -ne 0 -or $changed.Count -ne 1 -or $changed[0] -cne '.github/workflows/build-arabic-preview.yml') {
+            throw 'Unreviewed source changes on build commit'
+          }
+      - name: Install Rust 1.95.0 MSVC and verify tool versions
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.95.0-x86_64-pc-windows-msvc --profile minimal
+          if ($LASTEXITCODE -ne 0) { throw 'Rust setup failed' }
+          "RUSTUP_TOOLCHAIN=1.95.0-x86_64-pc-windows-msvc" >> $env:GITHUB_ENV
+          rustc +1.95.0-x86_64-pc-windows-msvc --version --verbose
+          if ($LASTEXITCODE -ne 0) { throw 'Unexpected Rust' }
+          python --version
+          node --version
+      - name: Check Arabic catalog and test app workspace
+        shell: pwsh
+        run: |
+          python scripts/check-locales.py
+          if ($LASTEXITCODE -ne 0) { throw 'Catalog parity failed' }
+          node scripts/test-arabic-catalog.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Arabic locale smoke failed' }
+          cargo test --locked --workspace
+          if ($LASTEXITCODE -ne 0) { throw 'Rust tests failed' }
+      - name: Build x64 portable ZIP with all companions
+        shell: pwsh
+        run: |
+          ./scripts/make-windows.ps1 -Format Portable -TargetDir target/package -Repository $env:GITHUB_REPOSITORY
+          if (-not $?) { throw 'Packaging failed' }
+      - name: Verify staged x64 PE files, runtime sidecars and SHA-256
+        shell: pwsh
+        run: |
+          @'
+          import hashlib, pathlib, struct, zipfile
+          from pathlib import PurePosixPath
+          (zip_path,) = list(pathlib.Path("dist").glob("pecofence-v*-x64-portable.zip"))
+          (expected,) = pathlib.Path(str(zip_path) + ".sha256").read_text().split()[:1]
+          assert hashlib.sha256(zip_path.read_bytes()).hexdigest() == expected, "archive digest"
+          # Keep the upstream notices and the fork's Arabic guide in the deliverable.
+          preview = zip_path.with_name(zip_path.name.replace("-portable.zip", "-arabic-preview-portable.zip"))
+          zip_path.rename(preview)
+          pathlib.Path(str(zip_path) + ".sha256").unlink()
+          zip_path = preview
+          with zipfile.ZipFile(zip_path, "a", compression=zipfile.ZIP_DEFLATED) as archive:
+              archive.write("NOTICE", "NOTICE")
+              archive.write("docs/readme/ARABIC-PREVIEW.md", "README-ARABIC.md")
+          digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+          pathlib.Path(str(zip_path) + ".sha256").write_text(f"{digest}  {zip_path.name}\n", encoding="ascii")
+          executables = {"pecofence.exe", "pecofence-cli.exe", "pecofence-watchdog.exe", "pecofence-shell.exe"}
+          loader = "WebView2Loader.dll"
+          required = executables | {loader, "LICENSE", "LICENSE-WebView2Loader.txt", "THIRD-PARTY-LICENSES.txt", "README.md", "UPGRADING.md", "SKILL.md", "NOTICE", "README-ARABIC.md"}
+          with zipfile.ZipFile(zip_path) as archive:
+              files = archive.namelist()
+              assert len(files) == len(set(files)) and set(files) == required, files
+              assert all(PurePosixPath(name).name == name and "\\" not in name for name in files)
+              assert archive.testzip() is None
+              for name in executables | {loader}:
+                  data = archive.read(name)
+                  assert data[:2] == b"MZ", name
+                  pe = struct.unpack_from("<I", data, 0x3c)[0]
+                  assert data[pe:pe + 4] == b"PE\0\0", name
+                  machine = struct.unpack_from("<H", data, pe + 4)[0]
+                  assert machine == 0x8664, name
+                  original = (pathlib.Path("target/package/release") / name) if name in executables else pathlib.Path("third_party/webview2/WebView2Loader.x64.dll")
+                  assert data == original.read_bytes(), name
+          print(f"Verified x64 portable payload: {zip_path}")
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { throw 'Portable payload verification failed' }
+      - name: Exercise built app in disposable Windows profile
+        shell: pwsh
+        run: |
+          python scripts/test-language-smoke.py --binary target/package/release/pecofence.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Native Settings smoke failed' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: PecoFence-Arabic-Preview-Windows-x64
+          path: |
+            dist/pecofence-v*-x64-arabic-preview-portable.zip
+            dist/pecofence-v*-x64-arabic-preview-portable.zip.sha256
+            .cache/locale-smoke-*/report.json
+          if-no-files-found: error
+          retention-days: 5
