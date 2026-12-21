@@ -5255,7 +5255,8 @@ impl App {
         }
     }
 
-    pub fn shutdown(&mut self) {
+    /// Returns whether all fence windows can finish before the compositor closes.
+    pub fn shutdown(&mut self) -> bool {
         self.quit_light();
         self.end_peek_now();
         self.commit_open_note();
@@ -5275,8 +5276,10 @@ impl App {
         // Destroying its window has WebView2 take leave of the browser on this thread, and
         // closing its page does the same: a quit stood as long as a browser gave no answer
         // (42 s in a test). The browser's processes end by themselves once this one is gone.
+        let mut deferred_web_fence = false;
         for (id, w) in self.fences.drain() {
             if w.web().is_some() {
+                deferred_web_fence = true;
                 w.cloak();
                 tracing::info!(fence = %id, "web plugin: quitting, the fence's window and its page are left to end with the process");
                 std::mem::forget(w);
@@ -5296,6 +5299,27 @@ impl App {
         if items::opens_under_way() > 0 || new_version {
             self.leave_the_process(new_version);
         }
+        !deferred_web_fence
+    }
+
+    /// Called at the final exit point: no more launch/helper waits pump messages after this.
+    pub fn finish_render_shutdown(&mut self, fences_closed: bool) {
+        if !fences_closed || !self.fences.is_empty() || !self.dying.is_empty() {
+            // Some WebView2 fence windows are deliberately left to end with the process.
+            // Do not close a shared compositor underneath their live window procedures.
+            tracing::info!("render shutdown: compositor left to process exit with live fences");
+            return;
+        }
+        self.welcome = None;
+        self.answered_card = None;
+        self.undo_notice = None;
+        self.marquee_offer = None;
+        self.marquee_offer_leaving = None;
+        if !self.ctx.frames.stop_for_shutdown() {
+            tracing::warn!("render shutdown: frame clock did not stop; compositor not closed");
+            return;
+        }
+        self.ctx.stack.close_for_shutdown();
     }
 }
 
