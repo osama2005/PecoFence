@@ -6,6 +6,7 @@
 //!
 //! ```text
 //! sleep <ms>                 wait
+//! wait-settings-ready <ms>   wait for the Settings page's native ready IPC, or fail the script
 //! dump <tag>                 log one `pecofence::test` line per fence window (+ dying ones)
 //! feedback-info              log what the 「反馈」 form would send besides the user's text
 //! message <json>             send the same JSON command as the settings WebView
@@ -80,6 +81,7 @@ pub(super) struct TestScript {
     lines: Vec<String>,
     pos: usize,
     wait_until: Option<Instant>,
+    settings_ready_by: Option<Instant>,
 }
 
 impl TestScript {
@@ -95,6 +97,7 @@ impl TestScript {
             lines: text.lines().map(|l| l.trim().to_string()).collect(),
             pos: 0,
             wait_until: None,
+            settings_ready_by: None,
         })
     }
 }
@@ -117,12 +120,37 @@ impl App {
                 self.test = None;
                 return;
             };
+            let words: Vec<&str> = line.split_whitespace().collect();
+            if let ["wait-settings-ready", ms] = words.as_slice() {
+                let Some(ms) = ms.parse::<u64>().ok().filter(|ms| (1..=30_000).contains(ms))
+                else {
+                    tracing::error!(target: "pecofence::test", "settings readiness barrier has an invalid timeout");
+                    self.test = None;
+                    window::post_quit(1);
+                    return;
+                };
+                let now = Instant::now();
+                let deadline = *t.settings_ready_by.get_or_insert(now + Duration::from_millis(ms));
+                if now >= deadline {
+                    tracing::error!(target: "pecofence::test", timeout_ms = ms, "settings readiness barrier timed out");
+                    self.test = None;
+                    window::post_quit(1);
+                    return;
+                }
+                if !self.settings.as_ref().is_some_and(|host| host.ready) {
+                    // Retry this line on the next timer tick so WebView2 IPC can run.
+                    return;
+                }
+                t.settings_ready_by = None;
+                t.pos += 1;
+                tracing::info!(target: "pecofence::test", "settings readiness barrier passed");
+                continue;
+            }
             t.pos += 1;
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
             tracing::info!(target: "pecofence::test", ">> {line}");
-            let words: Vec<&str> = line.split_whitespace().collect();
             match words.as_slice() {
                 ["sleep", ms] => {
                     let ms: u64 = ms.parse().unwrap_or(0);
