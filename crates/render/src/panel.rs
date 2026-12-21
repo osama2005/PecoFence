@@ -58,6 +58,16 @@ pub fn release_retired_surfaces() {
     });
 }
 
+/// No further panels are drawn: dispose of pending updates on the UI thread, with
+/// the compositor still open, rather than during this thread's TLS destruction.
+pub(crate) fn drain_retired_surfaces() -> usize {
+    let retired = RETIRED.with(|r| std::mem::take(&mut *r.borrow_mut()));
+    let count = retired.len();
+    // Release COM objects with no RefCell borrow held in case they send a message.
+    drop(retired);
+    count
+}
+
 pub struct Panel {
     pub visual: SpriteVisual,
     /// Replaced by `resize` and by a full redraw that comes before the last update was
