@@ -452,10 +452,7 @@ fn main() -> Result<()> {
     }
 
     let code = window::run_message_loop();
-    if let Some(app) = cell.borrow_mut().as_mut() {
-        app.shutdown();
-    }
-    drop(cell);
+    let fences_closed = cell.borrow_mut().as_mut().is_some_and(app::App::shutdown);
     // A new version of the ZIP edition that ends as it should runs: the old one's files go.
     if !START_NEW_VERSION.load(std::sync::atomic::Ordering::Relaxed) {
         app::confirm_zip_update();
@@ -489,5 +486,12 @@ fn main() -> Result<()> {
     if shell_host::end_at_quit() {
         log_file::written(EXIT_WAIT);
     }
+    // Leave OLE and the render stack's dispatcher queue alive for this explicit close.
+    // A reentrant App callback cannot borrow the cell until the call returns.
+    if let Some(app) = cell.borrow_mut().as_mut() {
+        app.finish_render_shutdown(fences_closed);
+    }
+    drop(cell);
+    log_file::written(EXIT_WAIT);
     std::process::exit(code);
 }
