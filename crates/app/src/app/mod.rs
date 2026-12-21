@@ -5263,6 +5263,14 @@ impl App {
         if self.state.save_and_wait("exit") {
             self.note_take_over_saved();
         }
+        // The control window owns a reference to the App cell, so dropping main's copy
+        // does not drop this host. Close its WebView2 controller on this thread while
+        // the parent window is still live, rather than leaving it to process teardown.
+        if let Some(host) = self.settings.take() {
+            tracing::info!(ready = host.ready, "settings: shutdown close started");
+            host.close();
+            tracing::info!("settings: shutdown close finished");
+        }
         // A fence with a web page is taken off the screen and left to end with the process.
         // Destroying its window has WebView2 take leave of the browser on this thread, and
         // closing its page does the same: a quit stood as long as a browser gave no answer
