@@ -313,6 +313,7 @@ struct Shared {
 
 pub struct FrameClock {
     shared: Arc<Shared>,
+    thread: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
 impl FrameClock {
@@ -330,7 +331,7 @@ impl FrameClock {
             held: AtomicBool::new(false),
         });
         let worker = shared.clone();
-        std::thread::Builder::new()
+        let thread = std::thread::Builder::new()
             .name("frame-clock".into())
             .spawn(move || {
                 let clock = compositor_clock();
@@ -452,7 +453,31 @@ impl FrameClock {
                 }
             })
             .expect("frame-clock thread");
-        Self { shared }
+        Self {
+            shared,
+            thread: Mutex::new(Some(thread)),
+        }
+    }
+
+    fn signal_stop(&self) {
+        self.shared.quit.store(true, Ordering::Release);
+        let _guard = self.shared.wake.lock().unwrap();
+        self.shared.cv.notify_one();
+    }
+
+    /// Stops calling the compositor clock before the renderer closes its composition session.
+    /// Windows 10's DwmFlush can block, so never wait without a limit at application exit.
+    pub fn stop_for_shutdown(&self) -> bool {
+        self.signal_stop();
+        let mut thread = self.thread.lock().unwrap();
+        let deadline = Instant::now() + Duration::from_millis(200);
+        while thread.as_ref().is_some_and(|t| !t.is_finished()) {
+            if Instant::now() >= deadline {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        thread.take().is_none_or(|t| t.join().is_ok())
     }
 
     /// The UI thread starts to handle a frame that its own message loop gave it.
@@ -504,7 +529,9 @@ impl FrameClock {
     /// tick after that, icons that glide when a file arrives drew 8 or 9 frames where they
     /// draw 11 to 13 (release test of 0.5.2, st-scroll-glide).
     pub fn request(&self) {
-        if !self.shared.armed.swap(true, Ordering::AcqRel) {
+        if !self.shared.quit.load(Ordering::Acquire)
+            && !self.shared.armed.swap(true, Ordering::AcqRel)
+        {
             let _guard = self.shared.wake.lock().unwrap();
             self.shared.cv.notify_one();
         }
@@ -513,9 +540,7 @@ impl FrameClock {
 
 impl Drop for FrameClock {
     fn drop(&mut self) {
-        self.shared.quit.store(true, Ordering::Release);
-        let _guard = self.shared.wake.lock().unwrap();
-        self.shared.cv.notify_one();
+        self.signal_stop();
     }
 }
 
