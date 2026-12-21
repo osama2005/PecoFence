@@ -175,6 +175,18 @@ impl RenderStack {
         })
     }
 
+    /// Called only on the UI thread, after all composition windows have closed and
+    /// the frame clock has stopped. The dispatcher queue remains owned by this stack.
+    pub fn close_for_shutdown(&self) {
+        tracing::info!("render shutdown: draining retired surfaces");
+        let retired = crate::panel::drain_retired_surfaces();
+        tracing::info!(retired, "render shutdown: closing compositor");
+        match pecofence_platform::com::close_winrt_object(&self.compositor.as_raw()) {
+            Ok(()) => tracing::info!("render shutdown: compositor closed"),
+            Err(error) => tracing::warn!(code = ?error.code(), "render shutdown: compositor close failed"),
+        }
+    }
+
     /// Idle release of GPU scratch memory: Direct2D's intermediate and effect-output caches,
     /// then the driver's internal buffers (`IDXGIDevice3::Trim`, after `ClearState` as its
     /// documentation requires). Uploaded bitmaps and drawing surfaces are kept; the next draw
