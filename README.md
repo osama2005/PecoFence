@@ -1,20 +1,23 @@
 https://github.com/user-attachments/assets/c827f059-cfd7-4f6a-bed3-8b00411a7220
 
+<div dir="rtl">
+
 <p align="center">
-  <strong>A free, open-source Stardock Fences alternative for Windows 11 and 10.</strong><br>
-  Keep files in glass panels, switch projects with tabs, and ask your AI agent to configure the layout, appearance and sorting rules through the built-in CLI.
+  <strong>بديل مجاني ومفتوح المصدر لبرنامج Stardock Fences على ويندوز 11 و10.</strong><br>
+  رتّب ملفاتك في لوحات زجاجية، وتنقّل بين المشاريع بعلامات تبويب، واضبط المظهر وقواعد الفرز بواسطة مساعدك الذكي عبر واجهة سطر الأوامر المدمجة.
 </p>
 
 <p align="center">
-  <a href="https://pecofence.jiang.jp/"><strong>Website</strong></a>
-  &nbsp;·&nbsp; <a href="#get-pecofence"><strong>Get PecoFence →</strong></a>
-  &nbsp;·&nbsp; <a href="#your-desktop-configured-by-your-ai"><strong>AI + CLI</strong></a>
-  &nbsp;·&nbsp; <a href="#see-it-in-action">See it in action</a>
-  &nbsp;·&nbsp; <a href="docs/README.md">Documentation</a>
+  <a href="https://pecofence.jiang.jp/"><strong>الموقع الرسمي</strong></a>
+  &nbsp;·&nbsp; <a href="#تنزيل-pecofence"><strong>التنزيل</strong></a>
+  &nbsp;·&nbsp; <a href="#نظم-سطح-مكتبك-بمساعدة-الذكاء-الاصطناعي"><strong>الذكاء الاصطناعي وسطر الأوامر</strong></a>
+  &nbsp;·&nbsp; <a href="#شاهد-البرنامج-أثناء-الاستخدام">شاهد طريقة الاستخدام</a>
+  &nbsp;·&nbsp; <a href="docs/README.md">الوثائق</a>
 </p>
 
 <p align="center">
-  <strong>English</strong>
+  <strong>العربية</strong>
+  &nbsp;·&nbsp; <a href="docs/readme/README.en.md">English</a>
   &nbsp;·&nbsp; <a href="docs/readme/README.zh-CN.md">简体中文</a>
   &nbsp;·&nbsp; <a href="docs/readme/README.zh-TW.md">繁體中文</a>
   &nbsp;·&nbsp; <a href="docs/readme/README.ja.md">日本語</a>
@@ -27,32 +30,36 @@ https://github.com/user-attachments/assets/c827f059-cfd7-4f6a-bed3-8b00411a7220
   &nbsp;·&nbsp; <a href="docs/readme/README.it.md">Italiano</a>
 </p>
 
+**عن هذه النسخة:** هذه نسخة متفرعة من [المشروع الأصلي لـ Dayuan Jiang](https://github.com/DayuanJiang/PecoFence). يضيف فرع `arabic-preview` تعريبًا تجريبيًا للإعدادات واتجاهًا من اليمين إلى اليسار فيها. لتفعيله في نسخة مبنية من الفرع، افتح **الإعدادات ← عام ← لغة العرض** واختر **العربية (تجريبية)**. النصوص التي لم تُترجم بعد تظهر بالإنجليزية، وقد تبقى بعض القوائم الأصلية بلغتها واتجاهها. راجع [دليل التعريب التجريبي](docs/readme/ARABIC-PREVIEW.md).
+
 ---
 
 <a id="ask-your-ai-to-organize-it"></a>
 
-## Your desktop. Configured by your AI
+## نظم سطح مكتبك بمساعدة الذكاء الاصطناعي
 
-**Built-in CLI. Ready for your AI agent.**
+**واجهة سطر أوامر مدمجة وجاهزة لاستخدام المساعدات الذكية.**
 
-Tell your AI agent how you want your desktop to work. The bundled `pecofence-cli` lets Claude Code, Codex and Cursor read your current setup and apply changes directly in PecoFence.
+اشرح لمساعدك كيف تريد ترتيب سطح المكتب. تتيح أداة `pecofence-cli` المرفقة لمساعدات مثل Claude Code وCodex وCursor قراءة إعداداتك الحالية وتطبيق التغييرات مباشرة في PecoFence.
 
-- **Configure it in your own words.** Change themes, transparency, icon sizes and global settings, or adjust every fence at once.
-- **Organize once. Keep it organized.** Create project fences, arrange icons and add rules that sort new files automatically.
-- **Save a setup you like.** Use snapshots for fence layouts and configuration export/import for settings, rules and layouts.
+- **اضبطه بكلماتك.** غيّر السمات والشفافية وأحجام الأيقونات والإعدادات العامة، أو عدّل كل اللوحات دفعة واحدة.
+- **رتّب ملفاتك مرة وحافظ على الترتيب.** أنشئ لوحات للمشاريع ورتّب الأيقونات وأضف قواعد تفرز الملفات الجديدة تلقائيًا.
+- **احفظ ترتيبًا أعجبك.** التقط نسخة من تخطيط اللوحات، أو صدّر واستورد الإعدادات والقواعد والتخطيطات.
 
-**Try it with your AI agent**
+**جرّبه مع مساعدك الذكي**
 
-Open PecoFence, then paste this request into your AI coding agent:
+افتح PecoFence ثم الصق الطلب التالي في مساعد البرمجة:
 
-> Use pecofence-cli to configure my desktop. First read pecofence-cli skill and pecofence-cli describe, then inspect my current settings and fences. Back up my configuration before changes. Switch to dark mode and make all fences more transparent.
+> استخدم `pecofence-cli` لضبط سطح مكتبي. اقرأ أولًا مخرجات `pecofence-cli skill` و`pecofence-cli describe`، ثم افحص الإعدادات واللوحات الحالية. خذ نسخة احتياطية من الإعدادات قبل التغيير، ثم فعّل الوضع الداكن وزد شفافية اللوحات.
 
-The CLI is included. The Microsoft Store edition adds `pecofence-cli` to PATH. With the portable ZIP, give your agent the path to `pecofence-cli.exe`.
+واجهة سطر الأوامر مرفقة مع البرنامج. تضيف نسخة Microsoft Store الأمر `pecofence-cli` إلى مسار الأوامر `PATH`. وإذا كنت تستخدم النسخة المحمولة، أعطِ مساعدك المسار الكامل للملف `pecofence-cli.exe`.
 
 <details>
-<summary><strong>Example conversation with a coding agent</strong></summary>
+<summary><strong>مثال على محادثة مع مساعد برمجة</strong></summary>
 
-> Put my desktop PDFs in a Docs fence, keep new PDFs there, switch to dark mode and make the fences more transparent.
+> اجمع ملفات PDF الموجودة على سطح المكتب في لوحة اسمها `Docs`، وضع ملفات PDF الجديدة فيها أيضًا. فعّل الوضع الداكن وزد شفافية اللوحات.
+
+<div dir="ltr">
 
 ```powershell
 pecofence-cli config export "$env:USERPROFILE\pecofence-before-ai.json"
@@ -64,142 +71,130 @@ pecofence-cli settings set theme dark
 pecofence-cli fence set --all opacity clear
 ```
 
+</div>
+
 </details>
 
-Built for agents and scripts: `describe` exposes the command catalog and JSON Schemas; `skill` prints the agent guide. JSON results report what changed, and structured application errors help the agent choose its next step.
+صُمّمت الواجهة للمساعدات الذكية والنصوص البرمجية. يعرض الأمر `describe` قائمة الأوامر ومخططات JSON، ويطبع الأمر `skill` دليل المساعد. توضّح النتائج بصيغة JSON ما الذي تغيّر، وتساعد رسائل الأخطاء المنظّمة المساعد على اختيار الخطوة التالية.
 
-[Get started with the CLI →](docs/CLI.md#start-with-your-ai-agent)
+[البدء باستخدام واجهة سطر الأوامر](docs/CLI.md#start-with-your-ai-agent)
 
-## Give everything a place
+## لكل شيء مكان
 
 <p align="center">
-  <img src="docs/assets/hero-en.png" alt="PecoFence: project folders, a PDF and original design studies in Liquid Glass fences." width="1280">
+  <img src="docs/assets/hero-en.png" alt="لوحات PecoFence بنمط الزجاج السائل تعرض مجلدات مشاريع وملف PDF ودراسات تصميم." width="1280">
 </p>
 
-## See it in action
+## شاهد البرنامج أثناء الاستخدام
 
-### Find it as you type.
+### اعثر على ما تريد أثناء الكتابة
 
-Press **Ctrl + Alt + Space** and type. Matching files and folders in your
-fences show up at once, and **Enter** opens one. Chinese names can be found by pinyin too.
-Everything is a free file search tool: turn on Everything search in Settings, and the whole
-computer is searched as well. The clip uses Press Ctrl twice, which you can choose as the
-shortcut in Settings.
+اضغط **Ctrl + Alt + Space** وابدأ الكتابة. تظهر الملفات والمجلدات المطابقة في لوحاتك فورًا، ويؤدي الضغط على **Enter** إلى فتح النتيجة المحددة. يدعم البحث كتابة الأسماء الصينية بنظام «بينيين». ويمكنك تفعيل أداة البحث المجانية Everything في الإعدادات ليشمل البحث الكمبيوتر كله. يستخدم المقطع اختصار الضغط على **Ctrl** مرتين، وهو متاح في الإعدادات.
 
-![Pressing Ctrl twice opens Peek with its search box; typing "meet" lists Meeting notes.docx from a fence, then two files Everything found on the computer; the down arrow picks one and Enter opens it.](docs/assets/search.gif)
+![يؤدي الضغط على Ctrl مرتين إلى فتح المعاينة والبحث، ثم تظهر ملفات مطابقة من اللوحات ومن Everything، ويمكن فتح النتيجة المحددة بالضغط على Enter.](docs/assets/search.gif)
 
-### The right folder in Open and Save dialogs.
+### انتقل للمجلد الصحيح عند فتح ملف أو حفظه
 
-In an Open or Save dialog, switch to File Explorer and back, and the dialog jumps to the folder
-open there. **Ctrl+G** jumps there too, and a click on a folder fence goes to that fence's folder.
-It is off by default, and PecoFence offers it the first time it can help. Even with it off,
-**Enter** on a Peek search result works with the dialog: an Open dialog opens the file, a Save
-dialog goes to its folder.
+عندما يكون مربع الفتح أو الحفظ ظاهرًا، انتقل إلى مستكشف الملفات ثم عُد إلى المربع، فينتقل إلى المجلد المفتوح هناك. يؤدي **Ctrl+G** الوظيفة نفسها، وينقلك النقر على لوحة مجلد إلى مجلدها. الميزة مطفأة افتراضيًا ويعرضها البرنامج عندما يمكن أن تفيدك للمرة الأولى. وحتى وهي مطفأة، يعمل **Enter** على نتيجة بحث المعاينة: في مربع الفتح يفتح الملف، وفي مربع الحفظ ينتقل إلى مجلده.
 
-![An Open dialog in Documents jumps to the Contracts folder open in File Explorer after a click there and back, then to Designs after a click on that folder fence.](docs/assets/dialog-jump.gif)
+![ينتقل مربع الفتح من المستندات إلى مجلد العقود المفتوح في مستكشف الملفات، ثم إلى مجلد التصاميم بعد النقر على لوحته.](docs/assets/dialog-jump.gif)
 
-### One fence. Multiple workspaces.
+### لوحة واحدة لعدة مساحات عمل
 
-Keep related fences together as tabs. Switch from Project to Ideas in a click,
-then drag a tab out when you want the extra room.
+اجمع اللوحات المرتبطة في علامات تبويب. انتقل من المشروع إلى الأفكار بنقرة، أو اسحب علامة التبويب إلى الخارج لتصبح لوحة مستقلة عندما تحتاج مساحة أكبر.
 
-![Merging two fences into tabs, switching between Project and Ideas, then dragging a tab out into its own fence.](docs/assets/tabs.gif)
+![دمج لوحتين في علامات تبويب ثم التبديل بين المشروع والأفكار وفصل علامة تبويب في لوحة مستقلة.](docs/assets/tabs.gif)
 
-### Your desktop, one shortcut away.
+### سطح المكتب على بُعد اختصار واحد
 
-Press **Ctrl + Alt + Space** to bring your fences above the current application.
-Grab what you need, then press **Esc** to return.
+اضغط **Ctrl + Alt + Space** لإظهار اللوحات فوق التطبيق الحالي. افتح ما تحتاجه، ثم اضغط **Esc** للعودة.
 
-![Peek brings your fences above an application; a click outside or opening a file returns to it.](docs/assets/peek.gif)
+![تظهر اللوحات فوق التطبيق أثناء المعاينة، ويمكن الرجوع بالنقر خارجها أو بفتح ملف.](docs/assets/peek.gif)
 
-### A fence that fills itself.
+### لوحة تمتلئ تلقائيًا
 
-A smart fence shows the live result of a saved search. Pick a template such as
-**Downloads of the last 7 days** and click **Create**: new files that match show up by
-themselves, and the files stay where they are.
+تعرض اللوحة الذكية النتائج الحالية لبحث محفوظ. اختر قالبًا مثل **تنزيلات آخر 7 أيام** واضغط **إنشاء**، فتظهر الملفات الجديدة المطابقة تلقائيًا من دون نقلها.
 
-![New smart fence… in a fence's menu opens a small window; the template Downloads of the last 7 days fills in the conditions; Create puts a fence with six files on the desktop, and a new download appears in it by itself.](docs/assets/smart.gif)
+![تُنشئ قائمة اللوحة الذكية لوحة لتنزيلات آخر سبعة أيام، ثم يظهر ملف تم تنزيله حديثًا فيها تلقائيًا.](docs/assets/smart.gif)
 
-### Notes, to-dos and more from the plugin store.
+### ملاحظات ومهام والمزيد من متجر الإضافات
 
-Open **Settings → Tools** and install what you need: notes, a clock, the weather, a to-do list,
-a countdown, PC status, clipboard history and more. A plugin can only do what it lists, and every
-version is checked automatically and reviewed. Notes and clocks from earlier versions become
-plugins by themselves, and your own script can still show what it prints.
+افتح **الإعدادات ← الأدوات** لتثبيت ما تحتاجه: ملاحظات، ساعة، طقس، قائمة مهام، عدّ تنازلي، حالة الكمبيوتر، سجل الحافظة، وغير ذلك. لا تحصل الإضافة إلا على الصلاحيات التي تعلنها، وتُفحص إصدارات المتجر تلقائيًا وتُراجع. تتحول الملاحظات والساعات من الإصدارات السابقة تلقائيًا إلى إضافات، وتظل لوحات النصوص البرمجية الخاصة بك قادرة على عرض مخرجاتها.
 
-![Settings → Tools lists the plugins of the store and what each one does; on the desktop, the fence of the To-do plugin holds two tasks, one of them ticked.](docs/assets/plugins.png)
+![تعرض صفحة الأدوات في الإعدادات إضافات المتجر ووظائفها، وتظهر على سطح المكتب لوحة مهام فيها مهمتان إحداهما مكتملة.](docs/assets/plugins.png)
 
-More in the manual: [a set of fences for each virtual desktop](https://pecofence.jiang.jp/manual/#vdesk) ([GIF](docs/assets/vdesk.gif)),
-[desktop icons that stay where you put them](https://pecofence.jiang.jp/manual/#free-place) ([GIF](docs/assets/free-place.gif)) and
-[Ctrl+Z to take back the last step](https://pecofence.jiang.jp/manual/#undo) ([GIF](docs/assets/undo.gif)).
+المزيد في الدليل: [مجموعة لوحات لكل سطح مكتب افتراضي](https://pecofence.jiang.jp/manual/#vdesk) ([صورة متحركة](docs/assets/vdesk.gif))، و[أيقونات تبقى في الأماكن التي اخترتها](https://pecofence.jiang.jp/manual/#free-place) ([صورة متحركة](docs/assets/free-place.gif))، و[التراجع عن الخطوة الأخيرة بواسطة Ctrl+Z](https://pecofence.jiang.jp/manual/#undo) ([صورة متحركة](docs/assets/undo.gif)).
 
-<sub>Animations from the <a href="https://pecofence.jiang.jp/manual/">user manual</a>. GIFs loop automatically.</sub>
+<sub>الصور المتحركة من <a href="https://pecofence.jiang.jp/manual/">دليل الاستخدام</a>، وتُعاد تلقائيًا.</sub>
 
-## Small details that add up
+## تفاصيل صغيرة تصنع فرقًا
 
-| Feature | What you get |
+| الميزة | ماذا تقدّم؟ |
 | :--- | :--- |
-| **AI + CLI** | `pecofence-cli`: **Configure it in your own words.** Change themes, transparency, icon sizes and global settings, or adjust every fence at once. |
-| **Less sorting** | Rules for file types, extensions, names, wildcards, shortcut targets, time and size. New files find their fence automatically. |
-| **Smart fences** | A fence that shows the live result of a search, such as the downloads of the last 7 days or every file over 1 GB. The files stay where they are. Press Ctrl+F in a folder fence or smart fence to filter it as you type. |
-| **A set for each virtual desktop** | Each Windows virtual desktop can have its own fences. Switch desktops, and the fences of that desktop fade in. |
-| **Glass that fits your desktop** | Fluent and Liquid Glass themes, light/dark modes, per-fence colors, opacity and icon tinting. |
-| **Familiar file handling** | File Explorer context menus, drag and drop, copy/paste, multi-select, thumbnails and icon/list/details views. |
-| **Keep folders close** | Put a live folder on your desktop. Browse subfolders and see changes as they happen. The mouse's back button goes up a folder and forward goes back in. |
-| **Space when you need it** | Roll a fence up to its title. Hover to expand. Lock a layout you like. Double-click the desktop to hide your fences. Double-click again to bring them back. |
-| **Tools from the plugin store** | Notes, a clock, the weather, to-dos, a countdown, PC status, clipboard history and more, installed in Settings → Tools. A plugin can only do what it lists, every version is checked automatically and reviewed, and an update that asks for nothing new installs by itself. Your own scripts still show what they print. [Write your own plugin](https://github.com/DayuanJiang/PecoFence-plugins) |
-| **A way back** | Layout snapshots, daily backups, configuration import/export and swapping fences between displays. |
-| **Find a setting** | Type in the box at the top of Settings (Ctrl+F) to find any setting by its words, by pinyin in a Chinese interface, or by a common other name such as startup, hotkey or dark mode. |
-| **A small footprint** | A native Rust application that uses only about 2 to 5 MB of memory at rest in Task Manager. The WebView2 settings panel loads on demand. |
+| **الذكاء الاصطناعي وسطر الأوامر** | اضبط السمات والشفافية وأحجام الأيقونات والإعدادات العامة عبر `pecofence-cli`، أو عدّل جميع اللوحات دفعة واحدة. |
+| **فرز يدوي أقل** | قواعد لنوع الملف والامتداد والاسم ونمط الاسم وهدف الاختصار والوقت والحجم. تظهر الملفات الجديدة في اللوحة المناسبة تلقائيًا. |
+| **اللوحات الذكية** | تعرض نتائج بحث تتحدث باستمرار، مثل تنزيلات آخر 7 أيام أو الملفات الأكبر من 1 غيغابايت. تظل الملفات في أماكنها. اضغط Ctrl+F داخل لوحة مجلد أو لوحة ذكية لتصفية النتائج أثناء الكتابة. |
+| **مجموعة لوحات لكل سطح مكتب افتراضي** | يمكن أن يكون لكل سطح مكتب افتراضي في ويندوز لوحاته. تظهر اللوحات الخاصة به تدريجيًا عند الانتقال إليه. |
+| **زجاج يناسب سطح مكتبك** | سمات Fluent وLiquid Glass، ووضع فاتح وداكن، وألوان وشفافية لكل لوحة وتلوين للأيقونات. |
+| **التعامل المألوف مع الملفات** | قوائم مستكشف الملفات، والسحب والإفلات، والنسخ واللصق، والتحديد المتعدد، والصور المصغرة، وعرض الأيقونات أو القائمة أو التفاصيل. |
+| **مجلداتك في متناول يدك** | اعرض مجلدًا على سطح المكتب، وتصفّح مجلداته الفرعية وشاهد تغييراته مباشرة. ينقلك زر الرجوع في الفأرة إلى المجلد الأعلى، وزر التقدّم يعيدك إلى الداخل. |
+| **مساحة عندما تحتاجها** | اطوِ اللوحة إلى شريط عنوانها ومرّر المؤشر لتوسيعها. اقفل ترتيبًا أعجبك أو انقر سطح المكتب مرتين لإخفاء اللوحات ومرتين مجددًا لإظهارها. |
+| **أدوات من متجر الإضافات** | ثبّت الملاحظات والساعة والطقس والمهام والمؤقت وحالة الكمبيوتر وسجل الحافظة من **الإعدادات ← الأدوات**. تُفحص إصدارات المتجر وتُراجع، وتُثبَّت تلقائيًا التحديثات التي لا تطلب صلاحيات جديدة. تظل نصوصك البرمجية تعرض مخرجاتها. [اكتب إضافتك](https://github.com/DayuanJiang/PecoFence-plugins) |
+| **طريقة للرجوع** | لقطات للتخطيط، ونسخ احتياطية يومية، واستيراد وتصدير للإعدادات، وتبديل اللوحات بين الشاشات. |
+| **العثور على إعداد** | اكتب في مربع البحث أعلى الإعدادات (**Ctrl+F**) للعثور عليه باسمه أو باسم شائع مثل بدء التشغيل والاختصار والوضع الداكن. تدعم الواجهة الصينية البحث بنظام «بينيين». |
+| **خفيف على الجهاز** | تطبيق أصلي بلغة Rust. يذكر المشروع الأصلي أنه يستهلك نحو 2–5 ميغابايت عند الخمول في إدارة المهام، وتُحمَّل لوحة إعدادات WebView2 عند فتحها. |
 
-Automatic sorting rules keep files in their original locations. File moves you
-initiate work like they do in File Explorer.
+تُبقي قواعد الفرز التلقائي الملفات في أماكنها الأصلية. أمّا إذا اخترت نقل ملف بنفسك، فيتم نقله كما في مستكشف الملفات.
 
-[Explore the complete feature list →](docs/FEATURES.md)
+[استكشف قائمة الميزات الكاملة](docs/FEATURES.md)
 
-## Get PecoFence
+## تنزيل PecoFence
 
-<a href="https://apps.microsoft.com/detail/9MV6WG3XNWSX?mode=direct"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft Store" width="200"></a>
+**نسخة الفرع العربي:** راجع [إصدارات هذه النسخة المتفرعة](https://github.com/osama2005/PecoFence/releases) لمعرفة ما نُشر للتنزيل. لا يعني توفر الكود المصدري أن ملفًا تنفيذيًا بُني أو اختُبر. أي بناء لهذا الفرع ليس بناء Microsoft Store الرسمي ولا يحمل تلقائيًا توقيع المشروع الأصلي.
 
-The Microsoft Store edition is signed by Microsoft, updates automatically and never shows a SmartScreen prompt. The same app also comes as:
+**النسخة الأصلية:** توفر صفحة [الإصدارات الرسمية](https://github.com/DayuanJiang/PecoFence/releases) حزم المشروع الأصلي. نسخة Microsoft Store الرسمية موقّعة من Microsoft وتتحدّث تلقائيًا.
 
-- **Portable ZIP**: download `pecofence-v<version>-x64-portable.zip` from this repository's **Releases** page, extract the **whole ZIP** into a folder and run `pecofence.exe`.
-- **Installer**: `pecofence-v<version>-x64-setup.exe` on the same page installs PecoFence for your Windows user, with a Start menu entry and an uninstaller.
-- **winget**: `winget install DayuanJiang.PecoFence` installs the portable build and skips the SmartScreen prompt.
+<a href="https://apps.microsoft.com/detail/9MV6WG3XNWSX?mode=direct"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="تنزيل النسخة الرسمية من Microsoft Store" width="200"></a>
+
+- **نسخة محمولة (ZIP):** نزّل `pecofence-v<version>-x64-portable.zip` من صفحة الإصدارات الرسمية، وفكّ **الأرشيف كاملًا** في مجلد، ثم شغّل `pecofence.exe`.
+- **مثبّت ويندوز:** يثبّت ملف `pecofence-v<version>-x64-setup.exe` البرنامج لحسابك على ويندوز، ويضيف اختصارًا لقائمة ابدأ وأداة إزالة.
+- **winget:** يثبّت الأمر `winget install DayuanJiang.PecoFence` النسخة المحمولة الأصلية، وليس النسخة التجريبية العربية.
 
 <details>
-<summary><strong>Requirements, configuration and a few useful notes</strong></summary>
+<summary><strong>المتطلبات والإعدادات وملاحظات الاستخدام</strong></summary>
 
-- Windows 10 1809 or later (the Microsoft Store edition: 2004 or later), or Windows 11 22H2 or later. Settings needs the Microsoft Edge WebView2 Runtime. Windows 11 includes it; on Windows 10 install it from Microsoft if Settings does not open.
-- The first launch creates four fences in your selected language: Programs, Folders, Files and documents, and Desktop. Windows desktop icons are restored when you exit.
-- Configuration lives in `%APPDATA%\PecoFence\config.json`. Launch with `--portable` to keep it in a `config` folder beside the executable.
-- The ZIP and the installer are unsigned. If Windows SmartScreen appears on first launch, choose **More info → Run anyway**.
+- ويندوز 10 إصدار 1809 أو أحدث (أو 2004 فأحدث لنسخة Microsoft Store)، أو ويندوز 11 إصدار 22H2 أو أحدث. تحتاج صفحة الإعدادات إلى Microsoft Edge WebView2 Runtime، وهو مرفق مع ويندوز 11. ثبّته من Microsoft على ويندوز 10 إذا لم تفتح الإعدادات.
+- يُنشئ التشغيل الأول أربع لوحات باللغة المحددة: البرامج، والمجلدات، والملفات والمستندات، وسطح المكتب. تعود أيقونات سطح مكتب ويندوز عند الخروج.
+- تحفظ الإعدادات في `%APPDATA%\PecoFence\config.json`. استخدم الخيار `--portable` لحفظها في مجلد `config` بجوار الملف التنفيذي.
+- قد لا تكون بعض حزم ZIP أو ملفات التثبيت موقَّعة. تحقّق من مصدر الملف ومن التوقيع المنشور قبل التشغيل، واقرأ أي تحذير يعرضه ويندوز.
 
-[Portable edition guide](docs/PORTABLE.md) · [Language guide](docs/LOCALIZATION.md) · [Windows installer guide](docs/INSTALLER.md)
+[دليل النسخة المحمولة](docs/PORTABLE.md) · [دليل اللغات](docs/LOCALIZATION.md) · [دليل مثبت ويندوز](docs/INSTALLER.md)
 
 </details>
 
-## Build it. Make it yours.
+## ابن البرنامج وعدله بما يناسبك
 
-PecoFence is Apache 2.0 licensed, and contributions are welcome, from a sharper translation
-to a better desktop interaction.
+يخضع PecoFence لترخيص Apache 2.0. يرحّب المشروع بالمساهمات، سواء لتحسين الترجمة أو تسهيل استخدام سطح المكتب.
 
-[Contribute](CONTRIBUTING.md) · [Improve a translation](docs/LOCALIZATION.md) · [Development guide](docs/DEVELOPMENT.md)
+[المساهمة](CONTRIBUTING.md) · [تحسين الترجمة](docs/LOCALIZATION.md) · [دليل التطوير والبناء](docs/DEVELOPMENT.md)
 
-## Code signing policy
+## سياسة توقيع الملفات التنفيذية
 
-Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+يقدّم [SignPath.io](https://about.signpath.io/) خدمة التوقيع المجانية للمشروع الأصلي، وتصدر شهادة التوقيع عن [SignPath Foundation](https://signpath.org/).
 
-- Committers and reviewers: [Dayuan Jiang](https://github.com/DayuanJiang)
-- Approvers: [Dayuan Jiang](https://github.com/DayuanJiang)
+- المسؤول عن دمج التغييرات ومراجعتها في المشروع الأصلي: [Dayuan Jiang](https://github.com/DayuanJiang).
+- المسؤول عن الموافقة على طلبات التوقيع للمشروع الأصلي: [Dayuan Jiang](https://github.com/DayuanJiang).
 
-Only the files that GitHub Actions builds from a version tag of this repository are signed, and every signing request is approved by hand.
+يوقَّع فقط ما يبنيه GitHub Actions من وسم إصدار في **المشروع الأصلي** عند اعتماد طلب التوقيع يدويًا. لا تمتد هذه الشهادة إلى الملفات التي تُبنى من هذه النسخة المتفرعة.
 
-**Privacy:** PecoFence checks GitHub for updates and sends [usage statistics](docs/USAGE_STATS.md) to the PecoFence service. Both can be switched off in **Settings › About**. The update check contacts the GitHub API and, only when GitHub does not answer, the PecoFence website (pecofence.jiang.jp). It sends nothing but the request itself, which names the PecoFence version. A message you send from **Feedback** goes to the PecoFence feedback service. The Settings window runs on Microsoft Edge WebView2, which follows the [Microsoft Privacy Statement](https://privacy.microsoft.com/privacystatement).
+**الخصوصية:** يتحقق PecoFence من التحديثات عبر GitHub ويرسل [إحصاءات الاستخدام](docs/USAGE_STATS.md) إلى خدمة PecoFence. يمكن إيقاف الخيارين من **الإعدادات ← حول التطبيق**. يستعلم فحص التحديث من واجهة GitHub البرمجية ثم يلجأ إلى موقع PecoFence الرسمي إذا لم يستجب GitHub. يحمل الطلب رقم الإصدار فحسب. تصل الرسالة التي ترسلها من **ملاحظات** إلى خدمة الملاحظات التابعة للمشروع. تعمل نافذة الإعدادات على Microsoft Edge WebView2، وتخضع لـ[بيان خصوصية Microsoft](https://privacy.microsoft.com/privacystatement).
 
 ---
 
-**Made for a desktop you enjoy coming back to.**  
-[Apache License 2.0](LICENSE) · [Third-party notices](third_party/README.md)
+**صُمّم لسطح مكتب تستمتع بالعودة إليه.**
 
-Thanks to the [LINUX DO](https://linux.do) community.
+[ترخيص Apache 2.0](LICENSE) · [إشعارات تراخيص الجهات الأخرى](third_party/README.md)
+
+شكرًا لمجتمع [LINUX DO](https://linux.do).
+
+</div>

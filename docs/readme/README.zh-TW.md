@@ -14,7 +14,7 @@ https://github.com/user-attachments/assets/c827f059-cfd7-4f6a-bed3-8b00411a7220
 </p>
 
 <p align="center">
-  <a href="../../README.md">English</a>
+  <a href="README.en.md">English</a>
   &nbsp;·&nbsp; <a href="README.zh-CN.md">简体中文</a>
   &nbsp;·&nbsp; <strong>繁體中文</strong>
   &nbsp;·&nbsp; <a href="README.ja.md">日本語</a>
