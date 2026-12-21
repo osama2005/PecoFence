@@ -65,7 +65,7 @@ def main():
     custom_title = "名称 {1} custom"
     config["layouts"][0]["fences"][0]["title"] = custom_title
     config_path.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
-    lines = ["sleep 1200"]
+    lines = ["wait-settings-ready 15000"]
     for language in LANGUAGES:
         settings["language"] = language
         lines.extend((
@@ -75,17 +75,22 @@ def main():
     lines.extend(("sleep 700", "exit"))
     script = stage / "languages.txt"
     script.write_text("\n".join(lines), encoding="utf-8")
-    run("--open-settings", "--test-script", str(script), "--exit-after", "18000")
+    run("--open-settings", "--test-script", str(script), "--exit-after", "30000")
     saved = json.loads(config_path.read_text(encoding="utf-8"))
     log_path = Path(environment["LOCALAPPDATA"]) / "PecoFence" / f"pecofence.{instance}.log"
     log = log_path.read_text(encoding="utf-8")
-    assert "settings: page ready" in log, "Embedded Settings document did not initialize"
-    for language in LANGUAGES:
-        assert re.search(r'interface language changed.*language="?'+re.escape(language)+r'(?:"|\s|$)', log), language
+    page_ready = log.find("settings: page ready")
+    barrier = log.find("settings readiness barrier passed")
+    assert 0 <= page_ready < barrier, "Embedded Settings document did not enter the readiness barrier"
+    changes = list(re.finditer(r'interface language changed.*language="?([A-Za-z-]+)"?(?=\s|$)', log))
+    assert tuple(m.group(1) for m in changes) == LANGUAGES, "Language switch order or coverage changed"
+    assert barrier < changes[0].start(), "Language switches started before Settings was ready"
+    assert re.search(r">> exit\s*$", log[changes[-1].end():], re.MULTILINE), "Script did not reach its exit"
     assert saved["settings"]["language"] == "zh-CN", "Language preference was not saved"
     assert saved["layouts"][0]["fences"][0]["title"] == custom_title, "Custom fence name changed"
     assert autostart_value() == before, "Portable test changed the installed autostart entry"
     report = {"passed": True, "languages": LANGUAGES, "settings_ready": True,
+              "settings_ready_before_switches": True,
               "preference_saved": True, "custom_name_preserved": True, "autostart_preserved": True}
     (stage / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"PASS: native Settings initialized; {len(LANGUAGES)} live switches; configuration, names and autostart verified")
