@@ -66,8 +66,9 @@ def check(path, expected_shape, hero, problems):
 
 def main():
     problems = []
-    english = ROOT / "README.md"
+    english = README_DIR / "README.en.md"
     expected = check(english, None, "en", problems)
+    check(ROOT / "README.md", expected, "en", problems)
     for language in LANGUAGES:
         path = README_DIR / f"README.{language}.md"
         if not path.exists():
@@ -78,7 +79,7 @@ def main():
             problems.append(f"missing docs/assets/hero-{language}.png")
     for problem in problems:
         print(problem)
-    print(f"{len(LANGUAGES) + 1} READMEs checked, {len(problems)} problem(s)")
+    print(f"{len(LANGUAGES) + 2} READMEs checked, {len(problems)} problem(s)")
     return 1 if problems else 0
 
 

@@ -82,7 +82,8 @@ menu entries are provided by Windows and retain the system's own language.
 
 ## README translations
 
-The root `README.md` is English. Each interface language also has a README under
+The root `README.md` is Arabic on the preview branch; its English reference is
+[`docs/readme/README.en.md`](readme/README.en.md). Other interfaces have READMEs under
 `docs/readme/README.<language>.md`, sharing the same structure and a localized hero
 image in `docs/assets/hero-<language>.png`. When the English README changes, update
 every translation in the same change, keep UI terms identical to the language's
