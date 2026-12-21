@@ -3,6 +3,11 @@
 use crate::bindings::*;
 use windows_core::Result;
 
+/// Explicitly closes a WinRT object on its owning thread, before its apartment is torn down.
+pub fn close_winrt_object(object: &impl windows_core::Interface) -> Result<()> {
+    object.cast::<crate::capture_bindings::IClosable>()?.Close()
+}
+
 /// Keeps OLE initialized (single-threaded apartment) on the current thread.
 ///
 /// Must be created on the UI thread **before** the composition dispatcher queue and
