@@ -1332,8 +1332,13 @@ impl SettingsHost {
             (s.webview.take(), s.controller.take())
         };
         drop(webview);
-        if let Some(c) = controller {
-            let _ = c.close();
+        // The creation callback may have returned a controller that load has not
+        // moved into the state yet. Closing it also requires a live parent window.
+        let unadopted = self.created.take().and_then(Result::ok);
+        for c in [controller, unadopted].into_iter().flatten() {
+            if let Err(error) = c.close() {
+                tracing::warn!(code = ?error.code(), "settings: controller close failed");
+            }
         }
         drop(self.window);
     }
