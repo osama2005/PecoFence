@@ -21,15 +21,15 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - name: Pin the reviewed Arabic preview source
         shell: pwsh
         env:
           REVIEWED_SOURCE: 'c24cf7aa47c1839203e7922fa640c2d152720ad4'
         run: |
-          $actual = git rev-parse HEAD^
-          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:REVIEWED_SOURCE) { throw 'Unexpected preview source' }
-          $changed = @(git diff-tree --no-commit-id --name-only -r HEAD)
+          git merge-base --is-ancestor $env:REVIEWED_SOURCE HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Unexpected preview source' }
+          $changed = @(git diff --name-only $env:REVIEWED_SOURCE HEAD --)
           if ($LASTEXITCODE -ne 0 -or $changed.Count -ne 1 -or $changed[0] -cne '.github/workflows/build-arabic-preview.yml') {
             throw 'Unreviewed source changes on build commit'
           }
