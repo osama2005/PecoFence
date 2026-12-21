@@ -5,9 +5,10 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 
 const settingsUrl = new URL('../ui/settings.html', import.meta.url);
-const languageTags = ['en', 'ja', 'zh-TW', 'ko', 'de', 'fr', 'es', 'pt-BR', 'ru', 'it', 'tr'];
+const languageTags = ['en', 'ja', 'zh-TW', 'ko', 'de', 'fr', 'es', 'pt-BR', 'ru', 'it', 'tr', 'ar'];
 const catalogs = Object.fromEntries(await Promise.all(languageTags.map(async language =>
   [language, JSON.parse(await readFile(new URL('../locales/' + language + '.json', import.meta.url), 'utf8'))])));
+catalogs.ar = { ...catalogs.en, ...catalogs.ar }; // Same preview overlay as the native host.
 const port = Number(process.env.PECOFENCE_UI_TEST_PORT || 43190);
 // The ready-made themes as the host sends them: each name with the values of its file.
 const readyThemes = await Promise.all(Object.entries({ solid: 'solid', frosted: 'frosted-glass', warm: 'warm', midnight: 'midnight' }).map(async ([name, file]) =>
@@ -1573,7 +1574,7 @@ async function runTests() {
   await test('A dragged slider keeps its row still and its tick labels apart in every window width and language', async () => {
     doc.querySelector('[data-page=fences]').click();
     change(doc, 'fenceSel', 'fence-a');
-    for (const language of ['en', 'ja', 'zh-TW', 'ko', 'de', 'fr', 'es', 'pt-BR', 'ru', 'it', 'tr']) {
+    for (const language of ['en', 'ja', 'zh-TW', 'ko', 'de', 'fr', 'es', 'pt-BR', 'ru', 'it', 'tr', 'ar']) {
       change(doc, 'language', language); await settle();
       for (const [id, values] of [['fenceIconSize', ['52', '128', '24', '48']], ['fenceSpacing', ['4', '-12', '32', '0']]]) {
         const input = doc.getElementById(id), card = input.closest('.card');
@@ -2517,6 +2518,27 @@ async function runTests() {
       && added.querySelector('.c-del').title === text('删除条件'), 'Placeholder or field name of the added condition not translated');
     change(doc, 'language', 'zh-CN'); await settle();
   });
+  await test('Arabic preview mirrors settings, keeps editable data, searches on-screen and restores LTR', async () => {
+    doc = await reset();
+    const nav = doc.querySelector('nav'), root = doc.documentElement;
+    const main = doc.querySelector('main'), w = frame.contentWindow;
+    const search = doc.getElementById('settingsSearch'), list = doc.getElementById('settingsSearchList');
+    change(doc, 'language', 'ar'); await settle();
+    assert(root.lang === 'ar' && root.dir === 'rtl', 'Arabic direction was not applied');
+    assert(nav.getBoundingClientRect().left >= main.getBoundingClientRect().right - 1, 'RTL navigation is not on the right');
+    assert(doc.querySelector('#page-general h2').textContent === 'عام', 'Main heading is not in Arabic');
+    assert(doc.getElementById('language').value === 'ar', 'Preview is not selected');
+    search.value = 'الأيقونة';
+    search.dispatchEvent(new w.Event('input', { bubbles: true })); await settle();
+    const panel = list.getBoundingClientRect();
+    assert(!list.hidden && list.querySelector('[role=option]'), 'Arabic text was not searchable');
+    assert(panel.left >= -1 && panel.right <= w.innerWidth + 1, 'RTL suggestions extend outside the window');
+    assert(current().fences[0].title === 'Documents', 'User data was changed by localization');
+    change(doc, 'language', 'en'); await settle();
+    assert(root.lang === 'en' && root.dir === 'ltr', 'LTR was not restored');
+    assert(nav.getBoundingClientRect().right <= main.getBoundingClientRect().left + 1, 'LTR navigation did not move back');
+    change(doc, 'language', 'zh-CN'); await settle();
+  });
   await test('Every page fits compact windows in both materials and colour modes', async () => {
     for (const width of [704, 480]) {
       frame.style.width = width + 'px';
@@ -3154,7 +3176,7 @@ async function runTests() {
     doc.getElementById('nrName').value = 'My rule 中文 {0}';
     change(doc, 'nrKind', 'type');
     doc.querySelector('#nrCats input').checked = true;
-    for (const language of ['en', 'ja', 'zh-TW', 'ko', 'de', 'fr', 'es', 'pt-BR', 'ru', 'it', 'tr', 'zh-CN', 'system']) {
+    for (const language of ['en', 'ja', 'zh-TW', 'ko', 'de', 'fr', 'es', 'pt-BR', 'ru', 'it', 'tr', 'ar', 'zh-CN', 'system']) {
       change(doc, 'language', language);
       await settle();
       const locale = language === 'system' ? 'en' : language;
@@ -3447,7 +3469,7 @@ async function runTests() {
       const w = doc.getElementById('seWindow');
       seType(w.querySelector('.se-name'), 'Kept name');
       rowsOf(doc)[6].querySelector('.se-text').value = 'kept text';
-      for (const language of ['en', 'ja', 'zh-TW', 'ko', 'de', 'fr', 'es', 'pt-BR', 'ru', 'it', 'tr', 'zh-CN']) {
+      for (const language of ['en', 'ja', 'zh-TW', 'ko', 'de', 'fr', 'es', 'pt-BR', 'ru', 'it', 'tr', 'ar', 'zh-CN']) {
         const catalogs = JSON.parse(doc.getElementById('fixture-catalogs').textContent);
         ew().testReceive({ ...ew().testState, locale: language, translations: catalogs[language] || {} }); await settle();
         const w2 = doc.getElementById('seWindow');

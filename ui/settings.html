@@ -110,8 +110,8 @@
   /* 查找设置: the box under the brand; its list floats over the page (the nav scrolls, so the
      list is fixed to the window and placed under the box). */
   .nav-search { position: relative; margin: 0 4px 12px; }
-  .nav-search input[type=text] { width: 100%; min-width: 0; padding-right: 32px; }
-  .nav-search .ic { position: absolute; right: 10px; top: 8px; font-size: 14px; color: var(--text2); pointer-events: none; }
+  .nav-search input[type=text] { width: 100%; min-width: 0; padding-inline-end: 32px; }
+  .nav-search .ic { position: absolute; inset-inline-end: 10px; top: 8px; font-size: 14px; color: var(--text2); pointer-events: none; }
   .search-list { position: fixed; z-index: 60; width: 380px; max-width: calc(100vw - 24px); max-height: min(470px, calc(100vh - 80px)); overflow: auto; padding: 4px;
     border-radius: var(--r-card); background: var(--card); border: 1px solid var(--card-stroke); box-shadow: 0 8px 24px #00000033; }
   .search-list[hidden] { display: none; }
@@ -180,7 +180,7 @@
   .card .t { text-wrap: pretty; }
   .card .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; max-width: 100%; }
   /* Controls that wrap under a long description stay on the right, as in Windows Settings. */
-  .card:not(.stack) > :not(.l):not(.s) { margin-left: auto; }
+  .card:not(.stack) > :not(.l):not(.s) { margin-inline-start: auto; }
   /* A row that a master switch greys out changes with that switch, not ahead of it. */
   .card .t, .card .s, .switch-label { transition: color var(--fast) linear; }
   .card.disabled .t, .card.disabled .s { color: var(--text-disabled); }
@@ -192,7 +192,7 @@
   /* The title is inline so the mark follows its last word; a word joiner keeps the two on a line. */
   .card .t:has(+ .info) { display: inline; } .card .t:has(+ .info)::after { content: "\2060"; }
   .card .l > div:has(> .info) { text-wrap: pretty; }
-  .card .info { display: inline-block; width: 20px; height: 20px; margin-left: 4px; border-radius: var(--r-control); vertical-align: top; text-align: center; color: var(--text3); }
+  .card .info { display: inline-block; width: 20px; height: 20px; margin-inline-start: 4px; border-radius: var(--r-control); vertical-align: top; text-align: center; color: var(--text3); }
   .card .info::before { content: "\E946"; font: 14px/20px "Segoe Fluent Icons", "Segoe MDL2 Assets"; }
   .card .info:hover, .card .info.open { color: var(--text); background: var(--subtle); }
   .card.disabled .info { color: var(--text-disabled); }
@@ -214,7 +214,7 @@
   .group > :first-child { border-top-left-radius: var(--r-card); border-top-right-radius: var(--r-card); }
   .group > .card:last-child, .rows > .card:last-child { border-bottom-left-radius: var(--r-card); border-bottom-right-radius: var(--r-card); }
   .rows { display: flex; flex-direction: column; gap: 1px; }
-  .card.child, .rows > .card { min-height: 52px; padding-left: 57px; }
+  .card.child, .rows > .card { min-height: 52px; padding-inline-start: 57px; }
   #desktopIconsPic { flex: none; }
   .stack { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; }
   .stack > .l { flex: none; }
@@ -229,10 +229,19 @@
   .toggle:hover { background: var(--control-alt-hover); }
   .toggle.on { background: var(--accent); border-color: var(--accent); }
   .toggle.on::after { transform: translateX(20px); background: var(--on-accent); }
+  :root[dir=rtl] .toggle::after { left: auto; right: 3px; }
+  :root[dir=rtl] .toggle.on::after { transform: translateX(-20px); }
   /* As in WinUI, the knob grows on hover and stretches towards the centre while pressed. */
   .toggle:not([aria-disabled=true]):hover::after { left: 2px; top: 2px; width: 14px; height: 14px; }
   .toggle:not([aria-disabled=true]):active::after { width: 17px; }
   .toggle.on:not([aria-disabled=true]):active::after { transform: translateX(17px); }
+  :root[dir=rtl] .toggle:not([aria-disabled=true]):hover::after { left: auto; right: 2px; }
+  :root[dir=rtl] .toggle.on:not([aria-disabled=true]):active::after { transform: translateX(-17px); }
+  /* Slider tick geometry and keyboard increments intentionally remain LTR. */
+  :root[dir=rtl] .slider { direction: ltr; }
+  #cfgPath { direction: ltr; unicode-bidi: isolate; text-align: start; }
+  :root[dir=rtl] input[type=text]:not([id=settingsSearch]), :root[dir=rtl] textarea { unicode-bidi: plaintext; }
+  :root[dir=rtl] input.pl-device { direction: ltr; unicode-bidi: isolate; }
   .toggle.on:hover { background: var(--accent-hover); }
   .disabled .toggle, .disabled .toggle:hover { cursor: default; background: transparent; border-color: var(--text-disabled); }
   .disabled .toggle::after { background: var(--text-disabled); }
@@ -352,9 +361,9 @@
 
   /* Theme style tiles double as the live preview of the icon settings below them. */
   /* Three cards a row, as wide as when there were three; the ready-made themes fill a second row. */
-  .style-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(120px, (100% - 16px) / 3), 1fr)); grid-auto-rows: 1fr; gap: 8px; padding-left: 40px; }
+  .style-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(120px, (100% - 16px) / 3), 1fr)); grid-auto-rows: 1fr; gap: 8px; padding-inline-start: 40px; }
   /* 「用主题文件自己做一个」: one quiet line under the cards that opens the list of theme files. */
-  .own-theme { padding-left: 40px; }
+  .own-theme { padding-inline-start: 40px; }
   .own-theme > summary { display: inline-flex; align-items: center; gap: 6px; list-style: none; border-radius: var(--r-control); }
   .own-theme > summary::-webkit-details-marker { display: none; }
   .own-theme > summary:hover { color: var(--text); }
@@ -362,7 +371,7 @@
   .own-theme[open] > summary .chev { transform: rotate(180deg); transition: transform var(--slow) var(--decelerate); }
   .theme-files { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; }
   .theme-files .actions { justify-content: flex-start; }
-  .card .s.style-note { padding-left: 40px; } .card .s.style-note[hidden] { display: none; }
+  .card .s.style-note { padding-inline-start: 40px; } .card .s.style-note[hidden] { display: none; }
   .tile { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 6px 6px 10px; border-radius: 6px;
     border: 1px solid var(--control-stroke); background: var(--control); }
   .tile:hover { background: var(--control-hover); }
@@ -413,7 +422,7 @@
   .swatch[aria-checked=true] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--text); }
 
   /* Rules page. */
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; padding-left: 40px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; padding-inline-start: 40px; }
   .chip { min-width: 0; padding: 0 12px 0 10px; border-radius: 16px; display: inline-flex; align-items: center; gap: 8px; }
   .chip .ic { font-size: 16px; }
   .card.rule { flex-wrap: nowrap; }
@@ -451,7 +460,7 @@
   .cond-list { display: flex; flex-direction: column; gap: 8px; padding: 16px 16px 0 56px; }
   .cond-list-h, .c-and { color: var(--text2); font-size: 12px; line-height: 16px; }
   .cond { display: flex; flex-direction: column; gap: 8px; }
-  .c-and { padding-left: 12px; }
+  .c-and { padding-inline-start: 12px; }
   /* 智能栅栏: its conditions in a card of their own, the Everything text under its summary. */
   #smartSummary span { display: inline-block; max-width: 100%; }
   .cond-list-h + .cond > .c-and { display: none; }
@@ -491,7 +500,7 @@
   .picker[hidden] { display: none; }
   .picker select { min-width: min(260px, 100%); max-width: min(100%, 460px); }
   .fence-dot { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 1px solid var(--control-strong); }
-  .picker-count { margin-left: auto; color: var(--text3); font-size: 12px; }
+  .picker-count { margin-inline-start: auto; color: var(--text3); font-size: 12px; }
   .picker-note { margin: 0 2px 20px; color: var(--text2); font-size: 12px; line-height: 16px; }
 
   /* Feedback form (on 关于). */
@@ -511,10 +520,10 @@
   #plLocalList:empty { display: none; }
   #pluginsPart .pl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(176px, (100% - 16px) / 3), 1fr)); grid-auto-flow: row dense; gap: 8px; }
   #pluginsPart .pl-grid > .card { border-radius: var(--r-card); }
-  #pluginsPart .pl-grid > .card.child { padding-left: 16px; }
+  #pluginsPart .pl-grid > .card.child { padding-inline-start: 16px; }
   #pluginsPart .pl-grid > :not(.pl-row) { grid-column: 1 / -1; }
   #pluginsPart .pl-grid > .card.child.pl-row { cursor: pointer; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 8px; padding: 8px 8px 10px; }
-  #pluginsPart .pl-grid > .pl-row > * { margin-left: 0; }
+  #pluginsPart .pl-grid > .pl-row > * { margin-inline-start: 0; }
   #pluginsPart .pl-grid > .pl-row.open { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   #pluginsPart .pl-grid > .pl-row:has(.t:focus-visible) { outline: 2px solid var(--text); outline-offset: 1px; }
   .pl-row > .l { flex: 1 1 auto; align-items: flex-start; }
@@ -541,7 +550,7 @@
   .pl-tags span { font-size: 12px; line-height: 18px; padding: 0 6px; border-radius: 4px; background: var(--subtle); color: var(--text2); }
   .pl-tags span.more { background: var(--caution-bg); color: var(--caution); }
   .pl-detail { display: block; padding-top: 8px; padding-bottom: 12px; }
-  .pl-detail ul, .pl-dialog ul { margin: 4px 0 8px; padding-left: 20px; }
+  .pl-detail ul, .pl-dialog ul { margin: 4px 0 8px; padding-inline-start: 20px; }
   .pl-detail .actions { justify-content: flex-start; margin-top: 8px; }
   .pl-back { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; background: #0000004d; }
   .pl-back[hidden] { display: none; }
@@ -598,10 +607,10 @@
   .pl-name { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
   .fb-note[hidden], .fb-preview-box[hidden], .card[hidden] { display: none; }
   .fb-form { gap: 12px; }
-  .fb-kinds { display: flex; flex-wrap: wrap; gap: 8px 24px; padding-left: 40px; }
+  .fb-kinds { display: flex; flex-wrap: wrap; gap: 8px 24px; padding-inline-start: 40px; }
   .fb-kinds label { display: flex; align-items: center; gap: 8px; }
   .fb-kinds input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
-  .fb-field { display: flex; flex-direction: column; gap: 6px; padding-left: 40px; color: var(--text2); font-size: 12px; line-height: 16px; }
+  .fb-field { display: flex; flex-direction: column; gap: 6px; padding-inline-start: 40px; color: var(--text2); font-size: 12px; line-height: 16px; }
   .fb-field > textarea, .fb-field > input { width: 100%; min-width: 0; color: var(--text); }
   .fb-count { align-self: flex-end; color: var(--text3); font-variant-numeric: tabular-nums; }
   .fb-preview { margin: 0; padding: 12px 16px 16px 56px; max-height: 280px; overflow: auto; white-space: pre-wrap; font: 12px/16px "Cascadia Mono", Consolas, monospace; color: var(--text2); user-select: text; }
@@ -635,8 +644,8 @@
     nav { width: 56px; padding: 12px 6px; }
     .brand { justify-content: center; padding: 8px 0 16px; }
     .brand-name, .nav-text, .nav-footer, .nav-search { display: none; } nav a { justify-content: center; padding: 8px 0; }
-    main { padding: 16px 12px 24px; } .card { padding: 12px; } .card.child, .rows > .card, #pluginsPart .pl-grid > .card.child { padding-left: 12px; }
-    .style-tiles, .own-theme, .chips, .fb-kinds, .fb-field { padding-left: 0; } .newrule, .cond-list, .fb-preview { padding-left: 12px; }
+    main { padding: 16px 12px 24px; } .card { padding: 12px; } .card.child, .rows > .card, #pluginsPart .pl-grid > .card.child { padding-inline-start: 12px; }
+    .style-tiles, .own-theme, .chips, .fb-kinds, .fb-field { padding-inline-start: 0; } .newrule, .cond-list, .fb-preview { padding-left: 12px; }
     .about-head { gap: 14px; } .about-head .brand-mark { width: 44px; height: 44px; }
   }
   /* Liquid Glass keeps the Fluent sheet (an opaque window has nothing to refract); only the
@@ -673,7 +682,7 @@
   .dj-demo .dj-head { font-size: 14px; line-height: 20px; margin-bottom: 8px; }
   .dj-demo .dj-body { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
   .dj-demo .dj-pic { flex: none; border-radius: var(--r-control); background: var(--dj-panel); padding: 6px; line-height: 0; }
-  .dj-demo ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 18px; color: var(--text2); }
+  .dj-demo ol { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 18px; color: var(--text2); }
   .dj-demo li.on { color: var(--text); font-weight: 600; }
   .dj-pic .w { fill: var(--dj-win); stroke: var(--dj-line); }
   .dj-pic .w.front { stroke: var(--accent); stroke-width: 2; }
@@ -751,7 +760,7 @@
   .se-count.busy .se-n { opacity: .55; transition: opacity var(--faster) linear var(--normal); }
   .se-limit { display: flex; align-items: center; gap: 8px; color: var(--text2); }
   .se-limit select { min-width: max(96px, var(--fit, 0px)); color: var(--text); }
-  .se-btns { display: flex; gap: 8px; margin-left: auto; }
+  .se-btns { display: flex; gap: 8px; margin-inline-start: auto; }
   /* The rows share the list's columns: the kind menus are as wide as their longest option in
      the page language (a fixed 132 px cut «Расположение») and the rest of every row starts at
      one edge. A WebView2 older than 117 has no subgrid and keeps the fixed width. */
@@ -785,7 +794,7 @@
       <header class="page-header"><h2>常规</h2></header>
       <h3>语言</h3>
       <div class="card"><div class="l"><span class="ic">&#xE774;</span><div><div class="t">显示语言</div><div class="s">立即切换界面语言；你的文件和自定义名称保持不变</div></div></div>
-        <select id="language" data-bind="language"><option value="system">跟随系统</option><option value="zh-CN" data-language-name>简体中文</option><option value="zh-TW" data-language-name>繁體中文</option><option value="en" data-language-name>English</option><option value="ja" data-language-name>日本語</option><option value="ko" data-language-name>한국어</option><option value="de" data-language-name>Deutsch</option><option value="fr" data-language-name>Français</option><option value="es" data-language-name>Español</option><option value="pt-BR" data-language-name>Português (Brasil)</option><option value="ru" data-language-name>Русский</option><option value="it" data-language-name>Italiano</option><option value="tr" data-language-name>Türkçe</option></select></div>
+        <select id="language" data-bind="language"><option value="system">跟随系统</option><option value="zh-CN" data-language-name>简体中文</option><option value="zh-TW" data-language-name>繁體中文</option><option value="en" data-language-name>English</option><option value="ja" data-language-name>日本語</option><option value="ko" data-language-name>한국어</option><option value="de" data-language-name>Deutsch</option><option value="fr" data-language-name>Français</option><option value="es" data-language-name>Español</option><option value="pt-BR" data-language-name>Português (Brasil)</option><option value="ru" data-language-name>Русский</option><option value="it" data-language-name>Italiano</option><option value="tr" data-language-name>Türkçe</option><option value="ar" data-language-name>العربية (تجريبية)</option></select></div>
       <h3>外观</h3>
       <div class="card stack"><div class="l"><span class="ic">&#xE771;</span><div><div class="t" id="themeStyleTitle">主题风格</div></div></div>
         <div class="style-tiles" id="desktopPreview" role="radiogroup" aria-labelledby="themeStyleTitle">
@@ -1785,7 +1794,10 @@
     searchList.hidden = false;
     searchBox.setAttribute('aria-expanded', 'true');
     const r = searchBox.getBoundingClientRect();
-    searchList.style.left = r.left + 'px';
+    // Width/position use viewport coordinates; do not anchor an RTL list to
+    // the right-hand search box's left edge or it extends beyond the window.
+    const start = document.documentElement.dir === 'rtl' ? Math.max(0, r.right - searchList.offsetWidth) : r.left;
+    searchList.style.left = start + 'px';
     searchList.style.top = r.bottom + 4 + 'px';
     if (!searchHits.length) {
       searchList.innerHTML = `<div class="none">${esc(tf("没有找到与“{0}”有关的设置", query))}</div>`;

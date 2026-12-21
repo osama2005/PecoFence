@@ -19,9 +19,13 @@ Existing configurations without a `language` field retain Simplified Chinese.
 | `ru` | Russian |
 | `it` | Italian |
 | `tr` | Turkish |
+| `ar` | Arabic preview (explicit selection) |
 
 Chinese display locales using Traditional Chinese resolve to `zh-TW`. Portuguese
-display locales use the supported Brazilian Portuguese catalog.
+display locales use the supported Brazilian Portuguese catalog. Arabic preview is selected
+explicitly and does not change automatic Windows-locale selection. Its partial catalog
+overrides English; the other languages keep their existing full-coverage checks. See
+[the Arabic preview guide](readme/ARABIC-PREVIEW.md).
 
 ## Catalogs
 
