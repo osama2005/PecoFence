@@ -25,7 +25,7 @@ jobs:
       - name: Pin the reviewed Arabic preview source
         shell: pwsh
         env:
-          REVIEWED_SOURCE: 'e6b8c0e5c46849b2cdf5186656fe9fb354bc5ffb'
+          REVIEWED_SOURCE: '3b2957c898ecf2bc188516af2b06c3665863f2c9'
         run: |
           $actual = git rev-parse HEAD^
           if ($LASTEXITCODE -ne 0 -or $actual -cne $env:REVIEWED_SOURCE) { throw 'Unexpected preview source' }
@@ -115,12 +115,23 @@ jobs:
           Write-Output ("WebView2 Runtime version folders: " + ($webViewVersions -join ', '))
           python scripts/test-language-smoke.py --binary target/package/release/pecofence.exe
           $gate = $LASTEXITCODE
-          if ($gate -eq 0) { return }
+          if ($gate -eq 0) {
+            $smokeStages = @(Get-ChildItem -LiteralPath '.cache' -Directory -Filter 'locale-smoke-*' |
+              Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'report.json') -PathType Leaf })
+            if ($smokeStages.Count -ne 1) { throw 'Expected exactly one successful native smoke report' }
+            $nativeLog = Join-Path $smokeStages[0].FullName ("local-appdata/PecoFence/pecofence." + $smokeStages[0].Name + ".log")
+            if (!(Test-Path -LiteralPath $nativeLog -PathType Leaf) -or
+                !(Select-String -LiteralPath $nativeLog -SimpleMatch -Quiet -Pattern 'render shutdown: compositor closed')) {
+              throw 'Native smoke did not confirm controlled compositor close; binary not uploaded.'
+            }
+            Write-Output 'PASS: the native preview explicitly closed its compositor before Windows exit.'
+            return
+          }
           @'
           import json, os, pathlib, re, shutil, subprocess, uuid
           root = pathlib.Path.cwd()
           cache = root / ".cache"
-          log_pattern = re.compile(r"settings: (?:page ready|.*(?:failed|ready|shutdown|close|browser|controller))|interface language changed|process exiting|\bPANIC\b|unhandled exception|\bcrash\b", re.I)
+          log_pattern = re.compile(r"settings: (?:page ready|.*(?:failed|ready|shutdown|close|browser|controller))|render shutdown:|interface language changed|process exiting|\bPANIC\b|unhandled exception|\bcrash\b", re.I)
           def excerpts(stage):
               files = sorted((stage / "local-appdata" / "PecoFence").glob("pecofence.*.share.log"))
               for f in files[:2]:
