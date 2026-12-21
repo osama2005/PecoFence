@@ -25,7 +25,7 @@ jobs:
       - name: Pin the reviewed Arabic preview source
         shell: pwsh
         env:
-          REVIEWED_SOURCE: 'f76f7d0db7e225bdd68e40252ee0c0412ea65594'
+          REVIEWED_SOURCE: '40516fbfe8bec2b5d18c6e89c912e843afcc6f93'
         run: |
           $actual = git rev-parse HEAD^
           if ($LASTEXITCODE -ne 0 -or $actual -cne $env:REVIEWED_SOURCE) { throw 'Unexpected preview source' }
@@ -99,8 +99,77 @@ jobs:
       - name: Exercise built app in disposable Windows profile
         shell: pwsh
         run: |
+          # Keep the original release gate. If it fails, collect only selected diagnostics.
+          $PSNativeCommandUseErrorActionPreference = $false
+          $started = Get-Date
+          $runnerSession = (Get-Process -Id $PID).SessionId
+          $explorerSameSession = @(Get-Process -Name explorer -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $runnerSession }).Count
+          Write-Output ("Windows QA: version={0}; session={1}; interactive={2}; Explorer instances in session={3}" -f
+            [Environment]::OSVersion.Version, $runnerSession, [Environment]::UserInteractive, $explorerSameSession)
+          $products = @(${env:ProgramFiles(x86)}, $env:ProgramFiles, $env:LOCALAPPDATA) |
+            Where-Object { $_ } | ForEach-Object { Join-Path $_ 'Microsoft/EdgeWebView/Application' }
+          $webViewVersions = @($products | ForEach-Object {
+            Get-ChildItem -LiteralPath $_ -Directory -ErrorAction SilentlyContinue
+          } | Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' -and (Test-Path (Join-Path $_.FullName 'msedgewebview2.exe') -PathType Leaf) } |
+            Select-Object -ExpandProperty Name -Unique)
+          Write-Output ("WebView2 Runtime version folders: " + ($webViewVersions -join ', '))
           python scripts/test-language-smoke.py --binary target/package/release/pecofence.exe
-          if ($LASTEXITCODE -ne 0) { throw 'Native Settings smoke failed' }
+          $gate = $LASTEXITCODE
+          if ($gate -eq 0) { return }
+          @'
+          import os, pathlib, re, shutil, subprocess, uuid
+          root = pathlib.Path.cwd()
+          cache = root / ".cache"
+          log_pattern = re.compile(r"settings: (?:page ready|.*(?:failed|ready|shutdown|close|browser|controller))|interface language changed|process exiting|\bPANIC\b|unhandled exception|\bcrash\b", re.I)
+          def excerpts(stage):
+              files = sorted((stage / "local-appdata" / "PecoFence").glob("pecofence.*.share.log"))
+              for f in files[:2]:
+                  hits = [line for line in f.read_text(encoding="utf-8", errors="replace").splitlines() if log_pattern.search(line)]
+                  print(f"Sanitized diagnostic lines: {len(hits)}")
+                  for line in hits[-40:]:
+                      print("PecoFence QA:", line[:420])
+                  return
+              print("No shareable app log in the isolated LOCALAPPDATA.")
+          stages = sorted(cache.glob("locale-smoke-*"), key=lambda p: p.stat().st_mtime, reverse=True)
+          if stages:
+              print("Full-language run diagnostics")
+              excerpts(stages[0])
+          else:
+              print("Full-language run created no isolated test directory.")
+          # Separate opening/closing Settings from the script's repeated language changes.
+          source = root / "target" / "package" / "release"
+          for label, flags in [("boot without settings", []), ("settings without language switches", ["--open-settings"])]:
+              instance = "locale-diagnostic-" + uuid.uuid4().hex[:12]
+              stage = cache / instance
+              stage.mkdir(parents=True)
+              for name in ("pecofence.exe", "pecofence-watchdog.exe", "pecofence-shell.exe"):
+                  shutil.copyfile(source / name, stage / name)
+              shutil.copyfile(root / "third_party" / "webview2" / "WebView2Loader.x64.dll", stage / "WebView2Loader.dll")
+              env = dict(os.environ, PECOFENCE_INSTANCE=instance, LOCALAPPDATA=str(stage / "local-appdata"),
+                         APPDATA=str(stage / "roaming-appdata"), RUST_LOG="info,pecofence::settings_host=debug")
+              try:
+                  result = subprocess.run([str(stage / "pecofence.exe"), "--portable", "--no-hide-icons",
+                                           *flags, "--exit-after", "8000" if flags else "2500"],
+                                          cwd=stage, env=env, timeout=20, creationflags=subprocess.CREATE_NO_WINDOW)
+                  print(f"Diagnostic {label}: exit 0x{result.returncode & 0xffffffff:08X}")
+              except subprocess.TimeoutExpired:
+                  print(f"Diagnostic {label}: timed out")
+              excerpts(stage)
+          '@ | python -
+          try {
+            $events = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000; StartTime=$started} -ErrorAction Stop
+            foreach ($event in $events) {
+              $fields = @{}
+              ([xml]$event.ToXml()).Event.EventData.Data | ForEach-Object {
+                $fields[$_.GetAttribute('Name')] = $_.InnerText
+              }
+              if ($fields.AppName -ieq 'pecofence.exe') {
+                Write-Output ("PecoFence Windows Application Error: module={0}; exception={1}; offset={2}" -f
+                  $fields.ModuleName, $fields.ExceptionCode, $fields.FaultingOffset)
+              }
+            }
+          } catch { Write-Output 'No matching Windows Application Error data available.' }
+          throw "Native Settings smoke failed (unchanged gate, Python exit $gate); binary not uploaded."
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: PecoFence-Arabic-Preview-Windows-x64
