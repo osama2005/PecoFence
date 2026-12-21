@@ -25,7 +25,7 @@ jobs:
       - name: Pin the reviewed Arabic preview source
         shell: pwsh
         env:
-          REVIEWED_SOURCE: '3b2957c898ecf2bc188516af2b06c3665863f2c9'
+          REVIEWED_SOURCE: 'f2969f372e3039a10e9eeaa7dd93be1366eeb88a'
         run: |
           $actual = git rev-parse HEAD^
           if ($LASTEXITCODE -ne 0 -or $actual -cne $env:REVIEWED_SOURCE) { throw 'Unexpected preview source' }
@@ -131,7 +131,7 @@ jobs:
           import json, os, pathlib, re, shutil, subprocess, uuid
           root = pathlib.Path.cwd()
           cache = root / ".cache"
-          log_pattern = re.compile(r"settings: (?:page ready|.*(?:failed|ready|shutdown|close|browser|controller))|render shutdown:|interface language changed|process exiting|\bPANIC\b|unhandled exception|\bcrash\b", re.I)
+          log_pattern = re.compile(r"settings: (?:page ready|.*(?:failed|ready|shutdown|close|browser|controller))|render shutdown:|settings readiness barrier|interface language changed|process exiting|\bPANIC\b|unhandled exception|\bcrash\b", re.I)
           def excerpts(stage):
               files = sorted((stage / "local-appdata" / "PecoFence").glob("pecofence.*.share.log"))
               for f in files[:2]:
@@ -167,7 +167,7 @@ jobs:
                   print(f"Diagnostic {label}: timed out")
               excerpts(stage)
 
-          def replay_stage(label):
+          def replay_stage(label, without_webview=False):
               if not stages:
                   return None
               original = stages[0]
@@ -182,7 +182,7 @@ jobs:
                   assert isolated(config["settings"]) and config["settings"]["language"] == "zh-CN"
                   assert config["layouts"][0]["fences"][0]["title"] == "名称 {1} custom"
                   lines = script_text.splitlines()
-                  assert lines[0] == "sleep 1200" and lines[-2:] == ["sleep 700", "exit"]
+                  assert lines[0] == "wait-settings-ready 15000" and lines[-2:] == ["sleep 700", "exit"]
                   assert len(lines) == 2 * len(languages) + 3
                   for i, tag in enumerate(languages):
                       pos = 1 + 2 * i
@@ -200,13 +200,15 @@ jobs:
                   shutil.copyfile(source / name, stage / name)
               shutil.copyfile(root / "third_party" / "webview2" / "WebView2Loader.x64.dll", stage / "WebView2Loader.dll")
               (stage / "config" / "config.json").write_text(config_text, encoding="utf-8")
+              if without_webview:
+                  script_text = "\n".join(["sleep 1200", *lines[1:]]) + "\n"
               (stage / "languages.txt").write_text(script_text, encoding="utf-8")
               env = dict(os.environ, PECOFENCE_INSTANCE=instance,
                          LOCALAPPDATA=str(stage / "local-appdata"), APPDATA=str(stage / "roaming-appdata"),
                          RUST_LOG="info,pecofence::settings_host=debug")
               return stage, env
 
-          replay = replay_stage("language switches without WebView2")
+          replay = replay_stage("language switches without WebView2", without_webview=True)
           if replay:
               stage, env = replay
               try:
@@ -237,7 +239,7 @@ jobs:
                   env.pop("_NT_SOURCE_PATH", None)
                   argv = [str(cdb), "-G", "-noshell", "-y", str(source), "-cf", str(commands),
                           str(stage / "pecofence.exe"), "--portable", "--no-hide-icons", "--open-settings",
-                          "--test-script", str(stage / "languages.txt"), "--exit-after", "18000"]
+                          "--test-script", str(stage / "languages.txt"), "--exit-after", "30000"]
                   output = ""
                   try:
                       result = subprocess.run(argv, cwd=stage, env=env, timeout=40,
