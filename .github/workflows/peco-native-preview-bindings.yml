@@ -1,0 +1,64 @@
+name: Generate narrow native PDF research bindings
+on:
+  push:
+    branches: [peconext-native-preview]
+    paths: ['.github/workflows/peco-native-preview-bindings.yml']
+permissions:
+  contents: read
+jobs:
+  bindings:
+    if: github.repository == 'osama2005/PecoFence'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Generate from the pinned Windows metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.95.0 --profile minimal --component rustfmt
+          cat > tools/bindgen/preview-pdf.txt <<'FILTER'
+          --out crates/platform/src/preview_pdf_bindings.rs
+          --flat --dead-code
+          --filter
+              Windows.Data.Pdf.PdfDocument
+              Windows.Data.Pdf.IPdfDocumentStatics.LoadFromStreamAsync
+              Windows.Data.Pdf.IPdfDocument.GetPage
+              Windows.Data.Pdf.IPdfDocument.PageCount
+              Windows.Data.Pdf.PdfPage
+              Windows.Data.Pdf.IPdfPage.Size
+              Windows.Data.Pdf.IPdfPage.RenderWithOptionsToStreamAsync
+              Windows.Data.Pdf.PdfPageRenderOptions
+              Windows.Data.Pdf.IPdfPageRenderOptions.DestinationWidth
+              Windows.Data.Pdf.IPdfPageRenderOptions.DestinationHeight
+              Windows.Data.Pdf.IPdfPageRenderOptions.BitmapEncoderId
+              Windows.Foundation.Size
+              Windows.Storage.Streams.InMemoryRandomAccessStream
+              Windows.Storage.Streams.IRandomAccessStream.GetInputStreamAt
+              Windows.Storage.Streams.IRandomAccessStream.GetOutputStreamAt
+              Windows.Storage.Streams.IRandomAccessStream.Seek
+              Windows.Storage.Streams.IRandomAccessStream.Size
+              Windows.Storage.Streams.IOutputStream
+              Windows.Storage.Streams.IInputStream
+              Windows.Storage.Streams.DataReader
+              Windows.Storage.Streams.IDataReaderFactory.CreateDataReader
+              Windows.Storage.Streams.IDataReader.LoadAsync
+              Windows.Storage.Streams.IDataReader.ReadBytes
+              Windows.Storage.Streams.DataReaderLoadOperation
+              Windows.Storage.Streams.DataWriter
+              Windows.Storage.Streams.IDataWriterFactory.CreateDataWriter
+              Windows.Storage.Streams.IDataWriter.WriteBytes
+              Windows.Storage.Streams.IDataWriter.StoreAsync
+              Windows.Storage.Streams.IDataWriter.DetachStream
+              Windows.Storage.Streams.DataWriterStoreOperation
+          FILTER
+          cargo +1.95.0 run --locked -p tool_bindgen -- tools/bindgen/preview-pdf.txt
+          test -s crates/platform/src/preview_pdf_bindings.rs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: peco-native-pdf-bindings
+          path: crates/platform/src/preview_pdf_bindings.rs
+          if-no-files-found: error
+          retention-days: 3
