@@ -9,19 +9,22 @@ const [enJson, arJson, js, html, configJson] = await Promise.all([
   read('../ui/settings.html'), read('../site/schema/config.json'),
 ]);
 const en = JSON.parse(enJson), ar = JSON.parse(arJson);
-const merged = { ...en, ...ar };
 const config = JSON.parse(configJson);
 assert(config.$defs.Language.enum.includes('ar'));
-assert(html.includes('<option value="ar" data-language-name>العربية (تجريبية)</option>'));
-assert(Object.keys(ar).length >= 600 && Object.keys(merged).length === Object.keys(en).length);
-assert(Object.values(ar).every(v => /\p{Script=Arabic}/u.test(v)), 'The preview overlay must not count untranslated English');
+assert(html.includes('<option value="ar" data-language-name>العربية</option>'));
+assert.deepEqual(Object.keys(ar).sort(), Object.keys(en).sort());
+const technical = new Map([["{0} 项","{0}"],["图标大小\u0004小","S"],["图标大小\u0004中","M"],["图标大小\u0004较大","L"],["图标大小\u0004大","XL"],["{0}：{1}","{0}: {1}"],["键名\u0004Ctrl","Ctrl"],["键名\u0004Shift","Shift"],["键名\u0004Enter","Enter"],["键名\u0004Esc","Esc"],["键名\u0004Backspace","Backspace"],["键名\u0004Insert","Insert"],["键名\u0004Delete","Delete"],["键名\u0004Home","Home"],["键名\u0004End","End"],["键名\u0004PageUp","Page Up"],["键名\u0004PageDown","Page Down"],["、","، "],["“{0}”","«{0}»"],["天气.ps1","weather.ps1"],["GitHub 动态.ps1","github.ps1"],["电脑状态.ps1","pc-status.ps1"],["50 个","50"],["100 个","100"],["200 个","200"],["500 个","500"],["1000 个","1000"],["{0} 个","{0}"]]);
+for (const [key, value] of Object.entries(ar)) {
+  if (technical.has(key)) assert.equal(value, technical.get(key), key);
+  else assert(/\p{Script=Arabic}/u.test(value), key);
+}
 
 const element = { lang: 'zh-CN', dir: 'ltr' };
 const node = (nodeValue, ignore = false) => ({ nodeValue, parentElement: { closest: () => ignore } });
 const app = node('  常规  '), filename = node('ملف Report (2026).pdf'), keep = node('简体中文', true);
 const context = {
   NodeFilter: { SHOW_TEXT: 4 },
-  window: { PECOFENCE_LOCALE: { locale: 'ar', translations: merged } },
+  window: { PECOFENCE_LOCALE: { locale: 'ar', translations: ar } },
   document: {
     documentElement: element,
     createTreeWalker: root => { let i = 0; return { nextNode: () => root.textNodes[i++] }; },
@@ -33,8 +36,7 @@ assert.equal(element.lang, 'ar');
 assert.equal(element.dir, 'rtl');
 assert.equal(i18n.text('常规'), 'عام');
 assert.equal(i18n.text('查找设置'), 'ابحث في الإعدادات');
-const fallback = Object.keys(en).find(key => !(key in ar));
-assert.equal(i18n.text(fallback), en[fallback]);
+assert.equal(i18n.text('不存在的消息'), '不存在的消息');
 const mixed = 'ملف Report {1}.pdf';
 assert(i18n.format('已删除栅栏“{0}”', mixed).includes(mixed), 'Formatting altered the mixed-language name');
 
@@ -52,6 +54,6 @@ assert(i18n.set('zh-CN', {}));
 repaint();
 assert.equal(app.nodeValue, '  常规  ');
 assert.equal(i18n.text('新建\x04文件夹'), '文件夹');
-assert(i18n.set('ar', merged));
+assert(i18n.set('ar', ar));
 assert.equal(element.dir, 'rtl');
-console.log('Arabic locale entry, overlay, fallback, one-pass formatting, and live direction switching passed');
+console.log('Arabic locale entry, exact catalog parity, fallback for unknown keys, one-pass formatting, and live direction switching passed');

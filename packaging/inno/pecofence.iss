@@ -1,4 +1,4 @@
-; Compile through scripts/make-windows.ps1 using the shared release payload.
+﻿; Compile through scripts/make-windows.ps1 using the shared release payload.
 #ifndef PayloadDir
   #error PayloadDir is required
 #endif
@@ -60,6 +60,7 @@ RestartApplications=no
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "ar"; MessagesFile: "compiler:Languages\Arabic.isl"
 Name: "zh_CN"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 Name: "zh_TW"; MessagesFile: "compiler:Languages\ChineseTraditional.isl"
 Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
@@ -102,6 +103,10 @@ Filename: "{app}\pecofence.exe"; Description: "{cm:LaunchProgram,{#ProductName}}
 Filename: "{app}\pecofence.exe"; Flags: nowait; Check: RestartAfterUpdate
 
 [CustomMessages]
+ar.AlreadyInstalled=PecoFence مثبَّت بالفعل في %1. لتثبيته في مجلد آخر، أزِل التثبيت الحالي أولًا.
+ar.InvalidDestination=يحتوي هذا المجلد على ملفات أخرى. اختر مجلدًا فارغًا أو المجلد الذي يحتوي بالفعل على PecoFence.
+ar.NewerVersion=يوجد إصدار أحدث من PecoFence. أزِل تثبيته أولًا لتثبيت هذا الإصدار الأقدم. ستبقى إعداداتك ولوحاتك محفوظة.
+ar.SendUsageStats=إرسال إحصاءات الاستخدام للمساعدة في تحسين PecoFence
 en.AlreadyInstalled=PecoFence is already installed in %1. To install it in another folder, uninstall it first.
 zh_CN.AlreadyInstalled=PecoFence 已经装在 %1。想换个位置，请先卸载。
 zh_TW.AlreadyInstalled=PecoFence 已經安裝在 %1。想換個位置，請先解除安裝。

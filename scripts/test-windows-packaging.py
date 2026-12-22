@@ -83,6 +83,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target-dir", type=Path, default=ROOT / "target/package")
     parser.add_argument("--repository", default=os.getenv("GITHUB_REPOSITORY") or "DayuanJiang/PecoFence")
+    parser.add_argument("--language", choices=("en", "ar"), default="en", help="Installer language to exercise")
     parser.add_argument("--iscc", help="ISCC.exe; default: the ISCC variable, PATH, then common install folders")
     args = parser.parse_args()
     iscc = find_iscc(args.iscc)
@@ -128,7 +129,7 @@ def main():
 
     def setup(exe, name, *extra, success=True):
         run([exe, "/SP-", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART",
-             "/LANG=en", f"/LOG={stage / (name + '.log')}", *extra], success=success)
+             f"/LANG={args.language}", f"/LOG={stage / (name + '.log')}", *extra], success=success)
 
     def uninstall(name):
         location = reg_value(uninstall_key, "InstallLocation")

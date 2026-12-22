@@ -68,6 +68,7 @@ impl Language {
             "ru" => Self::Russian,
             "it" => Self::Italian,
             "tr" => Self::Turkish,
+            "ar" => Self::Arabic,
             _ => Self::English,
         }
     }
@@ -114,7 +115,7 @@ static PORTUGUESE: OnceLock<HashMap<String, String>> = OnceLock::new();
 static RUSSIAN: OnceLock<HashMap<String, String>> = OnceLock::new();
 static ITALIAN: OnceLock<HashMap<String, String>> = OnceLock::new();
 static TURKISH: OnceLock<HashMap<String, String>> = OnceLock::new();
-static ARABIC_PREVIEW: OnceLock<HashMap<String, String>> = OnceLock::new();
+static ARABIC: OnceLock<HashMap<String, String>> = OnceLock::new();
 
 pub const SUPPORTED: &[Language] = &[
     Language::SimplifiedChinese,
@@ -172,18 +173,6 @@ pub fn language() -> Language {
 }
 
 pub fn catalog(language: Language) -> &'static HashMap<String, String> {
-    if language == Language::Arabic {
-        // Preview is selected explicitly. Use the same English fallback in
-        // both native controls and the settings WebView payload.
-        return ARABIC_PREVIEW.get_or_init(|| {
-            let mut messages = catalog(Language::English).clone();
-            let overrides: HashMap<String, String> =
-                serde_json::from_str(include_str!("../../../locales/ar.json"))
-                    .expect("validated Arabic preview catalog");
-            messages.extend(overrides);
-            messages
-        });
-    }
     let (slot, source) = match language {
         Language::Japanese => (&JAPANESE, include_str!("../../../locales/ja.json")),
         Language::TraditionalChinese => (&TRADITIONAL, include_str!("../../../locales/zh-TW.json")),
@@ -195,6 +184,7 @@ pub fn catalog(language: Language) -> &'static HashMap<String, String> {
         Language::Russian => (&RUSSIAN, include_str!("../../../locales/ru.json")),
         Language::Italian => (&ITALIAN, include_str!("../../../locales/it.json")),
         Language::Turkish => (&TURKISH, include_str!("../../../locales/tr.json")),
+        Language::Arabic => (&ARABIC, include_str!("../../../locales/ar.json")),
         _ => (&ENGLISH, include_str!("../../../locales/en.json")),
     };
     slot.get_or_init(|| serde_json::from_str(source).expect("validated translation catalog"))
@@ -338,7 +328,9 @@ mod tests {
         assert_eq!(Language::System.resolve("de-DE"), Language::German);
         assert_eq!(Language::System.resolve("it-IT"), Language::Italian);
         assert_eq!(Language::System.resolve("tr-TR"), Language::Turkish);
-        assert_eq!(Language::System.resolve("ar-SA"), Language::English);
+        assert_eq!(Language::System.resolve("ar-SA"), Language::Arabic);
+        assert_eq!(Language::System.resolve("ar_EG"), Language::Arabic);
+        assert_eq!(Language::System.resolve("xx"), Language::English);
         assert_eq!(
             Language::System.resolve("zh-Hant-HK"),
             Language::TraditionalChinese
@@ -347,16 +339,15 @@ mod tests {
     }
 
     #[test]
-    fn arabic_preview_keeps_english_fallback_for_untranslated_labels() {
+    fn arabic_catalog_matches_the_english_key_set() {
         assert_eq!(Language::Arabic.resolve("en-US"), Language::Arabic);
         assert_eq!(Language::Arabic.tag(), "ar");
         assert_eq!(text_in(Language::Arabic, "常规"), "عام");
         assert_eq!(text_in(Language::Arabic, "不存在的消息"), "不存在的消息");
-        let overlays: HashMap<String, String> =
-            serde_json::from_str(include_str!("../../../locales/ar.json")).unwrap();
+        let arabic = catalog(Language::Arabic);
         let english = catalog(Language::English);
-        let untranslated = english.keys().find(|key| !overlays.contains_key(*key)).unwrap();
-        assert_eq!(catalog(Language::Arabic).get(untranslated), english.get(untranslated));
+        assert_eq!(arabic.len(), english.len());
+        assert!(english.keys().all(|key| arabic.contains_key(key)));
     }
 
     #[test]

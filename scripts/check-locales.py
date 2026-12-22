@@ -6,8 +6,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-LANGUAGES = ("en", "ja", "zh-TW", "ko", "de", "fr", "es", "pt-BR", "ru", "it", "tr")
-PREVIEW_LANGUAGES = ("ar",)
+LANGUAGES = ("en", "ja", "zh-TW", "ko", "de", "fr", "es", "pt-BR", "ru", "it", "tr", "ar")
 CJK = re.compile(r"[\u3400-\u9fff]")
 LITERAL = r'"(?:\\.|[^"\\])*"'
 
@@ -71,19 +70,15 @@ def placeholders(value):
 def check():
     keys = source_keys()
     failures = []
-    for language in (*LANGUAGES, *PREVIEW_LANGUAGES):
+    for language in LANGUAGES:
         path = ROOT / "locales" / (language + ".json")
         catalog = json.loads(path.read_text(encoding="utf-8"))
-        if language not in PREVIEW_LANGUAGES:
-            for key in sorted(keys - catalog.keys()):
-                failures.append(f"{language}: missing {key!r}")
-        else:
+        for key in sorted(keys - catalog.keys()):
+            failures.append(f"{language}: missing {key!r}")
+        if language == "ar":
             english = json.loads((ROOT / "locales/en.json").read_text(encoding="utf-8"))
-            for key in sorted(catalog.keys() - english.keys()):
-                failures.append(f"{language}: unknown preview key {key!r}")
-            if not catalog:
-                failures.append(f"{language}: empty preview catalog")
-            print(f"{language}: {len(catalog)} translated entries; other messages use English")
+            for key in sorted(catalog.keys() ^ english.keys()):
+                failures.append(f"ar: catalog differs from English key set: {key!r}")
         for key, value in catalog.items():
             if not isinstance(value, str) or not value.strip():
                 failures.append(f"{language}: empty/invalid {key!r}")
