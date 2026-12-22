@@ -1,0 +1,316 @@
+name: Arabic next Windows release gates
+
+on:
+  push:
+    branches: [arabic-next-integration]
+    paths: ['.github/workflows/arabic-next-windows.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pecofence-arabic-next-isolation-windows
+  cancel-in-progress: true
+
+jobs:
+  portable:
+    if: github.repository == 'osama2005/PecoFence'
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Pin the reviewed Arabic final source
+        shell: pwsh
+        env:
+          REVIEWED_SOURCE: 'f3e0f85e1779b1123ea8f5b2313c2ae43b29f7bc'
+        run: |
+          $actual = git rev-parse HEAD^
+          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:REVIEWED_SOURCE) { throw 'Unexpected preview source' }
+          $changed = @(git diff-tree --no-commit-id --name-only -r HEAD)
+          if ($LASTEXITCODE -ne 0 -or $changed.Count -ne 1 -or $changed[0] -cne '.github/workflows/arabic-next-windows.yml') {
+            throw 'Unreviewed source changes on build commit'
+          }
+      - name: Install Rust 1.95.0 MSVC and verify tool versions
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.95.0-x86_64-pc-windows-msvc --profile minimal
+          if ($LASTEXITCODE -ne 0) { throw 'Rust setup failed' }
+          "RUSTUP_TOOLCHAIN=1.95.0-x86_64-pc-windows-msvc" >> $env:GITHUB_ENV
+          rustc +1.95.0-x86_64-pc-windows-msvc --version --verbose
+          if ($LASTEXITCODE -ne 0) { throw 'Unexpected Rust' }
+          python --version
+          node --version
+      - name: Check Arabic catalog and test app workspace
+        shell: pwsh
+        run: |
+          python scripts/check-locales.py
+          if ($LASTEXITCODE -ne 0) { throw 'Catalog parity failed' }
+          node scripts/test-arabic-catalog.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Arabic locale smoke failed' }
+          cargo test --locked --workspace
+          if ($LASTEXITCODE -ne 0) { throw 'Rust tests failed' }
+      - name: Install pinned Inno Setup compiler
+        shell: pwsh
+        run: ./scripts/setup-inno-ci.ps1
+      - name: Build matching x64 portable ZIP and EXE setup
+        shell: pwsh
+        run: |
+          ./scripts/make-windows.ps1 -Format All -TargetDir target/package -Repository $env:GITHUB_REPOSITORY
+          if (-not $?) { throw 'Packaging failed' }
+      - name: Exercise install, upgrade and uninstall in Arabic
+        shell: pwsh
+        run: |
+          python scripts/test-windows-packaging.py --repository osama2005/PecoFence --language ar --fork-destination-guard
+          if ($LASTEXITCODE -ne 0) { throw 'Arabic installer integration tests failed' }
+      - name: Verify actual installed-mode isolation from stock PecoFence
+        shell: pwsh
+        run: |
+          python scripts/test-fork-profile-isolation.py --binary target/package/release/pecofence.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Stock settings isolation failed' }
+      - name: Verify staged x64 PE files, runtime sidecars and SHA-256
+        shell: pwsh
+        run: |
+          @'
+          import hashlib, pathlib, struct, zipfile
+          from pathlib import PurePosixPath
+          (zip_path,) = list(pathlib.Path("dist").glob("pecofence-v*-x64-portable.zip"))
+          (expected,) = pathlib.Path(str(zip_path) + ".sha256").read_text().split()[:1]
+          assert hashlib.sha256(zip_path.read_bytes()).hexdigest() == expected, "archive digest"
+          # Keep the upstream notices and the fork's Arabic guide in the deliverable.
+          preview = zip_path.with_name(zip_path.name.replace("-portable.zip", "-arabic-portable.zip"))
+          zip_path.rename(preview)
+          pathlib.Path(str(zip_path) + ".sha256").unlink()
+          zip_path = preview
+          with zipfile.ZipFile(zip_path, "a", compression=zipfile.ZIP_DEFLATED) as archive:
+              archive.write("NOTICE", "NOTICE")
+              archive.write("docs/readme/ARABIC-WINDOWS.md", "README-ARABIC.md")
+          digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+          pathlib.Path(str(zip_path) + ".sha256").write_text(f"{digest}  {zip_path.name}\n", encoding="ascii")
+          executables = {"pecofence.exe", "pecofence-cli.exe", "pecofence-watchdog.exe", "pecofence-shell.exe"}
+          loader = "WebView2Loader.dll"
+          required = executables | {loader, "LICENSE", "LICENSE-WebView2Loader.txt", "THIRD-PARTY-LICENSES.txt", "README.md", "UPGRADING.md", "SKILL.md", "NOTICE", "README-ARABIC.md"}
+          with zipfile.ZipFile(zip_path) as archive:
+              files = archive.namelist()
+              assert len(files) == len(set(files)) and set(files) == required, files
+              assert all(PurePosixPath(name).name == name and "\\" not in name for name in files)
+              assert archive.testzip() is None
+              for name in executables | {loader}:
+                  data = archive.read(name)
+                  assert data[:2] == b"MZ", name
+                  pe = struct.unpack_from("<I", data, 0x3c)[0]
+                  assert data[pe:pe + 4] == b"PE\0\0", name
+                  machine = struct.unpack_from("<H", data, pe + 4)[0]
+                  assert machine == 0x8664, name
+                  original = (pathlib.Path("target/package/release") / name) if name in executables else pathlib.Path("third_party/webview2/WebView2Loader.x64.dll")
+                  assert data == original.read_bytes(), name
+          print(f"Verified x64 portable payload: {zip_path}")
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { throw 'Portable payload verification failed' }
+      - name: Exercise built app in disposable Windows profile
+        shell: pwsh
+        run: |
+          # Keep the original release gate. If it fails, collect only selected diagnostics.
+          $PSNativeCommandUseErrorActionPreference = $false
+          $started = Get-Date
+          $runnerSession = (Get-Process -Id $PID).SessionId
+          $explorerSameSession = @(Get-Process -Name explorer -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $runnerSession }).Count
+          Write-Output ("Windows QA: version={0}; session={1}; interactive={2}; Explorer instances in session={3}" -f
+            [Environment]::OSVersion.Version, $runnerSession, [Environment]::UserInteractive, $explorerSameSession)
+          $products = @(${env:ProgramFiles(x86)}, $env:ProgramFiles, $env:LOCALAPPDATA) |
+            Where-Object { $_ } | ForEach-Object { Join-Path $_ 'Microsoft/EdgeWebView/Application' }
+          $webViewVersions = @($products | ForEach-Object {
+            Get-ChildItem -LiteralPath $_ -Directory -ErrorAction SilentlyContinue
+          } | Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' -and (Test-Path (Join-Path $_.FullName 'msedgewebview2.exe') -PathType Leaf) } |
+            Select-Object -ExpandProperty Name -Unique)
+          Write-Output ("WebView2 Runtime version folders: " + ($webViewVersions -join ', '))
+          python scripts/test-language-smoke.py --binary target/package/release/pecofence.exe
+          $gate = $LASTEXITCODE
+          if ($gate -eq 0) {
+            $smokeStages = @(Get-ChildItem -LiteralPath '.cache' -Directory -Filter 'locale-smoke-*' |
+              Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'report.json') -PathType Leaf })
+            if ($smokeStages.Count -ne 1) { throw 'Expected exactly one successful native smoke report' }
+            $nativeLog = Join-Path $smokeStages[0].FullName ("local-appdata/PecoFenceArabic/pecofence." + $smokeStages[0].Name + ".log")
+            if (!(Test-Path -LiteralPath $nativeLog -PathType Leaf) -or
+                !(Select-String -LiteralPath $nativeLog -SimpleMatch -Quiet -Pattern 'render shutdown: compositor closed')) {
+              throw 'Native smoke did not confirm controlled compositor close; binary not uploaded.'
+            }
+            Write-Output 'PASS: the native preview explicitly closed its compositor before Windows exit.'
+            return
+          }
+          @'
+          import json, os, pathlib, re, shutil, subprocess, uuid
+          root = pathlib.Path.cwd()
+          cache = root / ".cache"
+          log_pattern = re.compile(r"settings: (?:page ready|.*(?:failed|ready|shutdown|close|browser|controller))|render shutdown:|settings readiness barrier|interface language changed|process exiting|\bPANIC\b|unhandled exception|\bcrash\b", re.I)
+          def excerpts(stage):
+              files = sorted((stage / "local-appdata" / "PecoFenceArabic").glob("pecofence.*.share.log"))
+              for f in files[:2]:
+                  hits = [line for line in f.read_text(encoding="utf-8", errors="replace").splitlines() if log_pattern.search(line)]
+                  print(f"Sanitized diagnostic lines: {len(hits)}")
+                  for line in hits[-40:]:
+                      print("PecoFence QA:", line[:420])
+                  return
+              print("No shareable app log in the isolated LOCALAPPDATA.")
+          stages = sorted(cache.glob("locale-smoke-*"), key=lambda p: p.stat().st_mtime, reverse=True)
+          if stages:
+              print("Full-language run diagnostics")
+              excerpts(stages[0])
+          else:
+              print("Full-language run created no isolated test directory.")
+          # Separate opening/closing Settings from the script's repeated language changes.
+          source = root / "target" / "package" / "release"
+          for label, flags in [("boot without settings", []), ("settings without language switches", ["--open-settings"])]:
+              instance = "locale-diagnostic-" + uuid.uuid4().hex[:12]
+              stage = cache / instance
+              stage.mkdir(parents=True)
+              for name in ("pecofence.exe", "pecofence-watchdog.exe", "pecofence-shell.exe"):
+                  shutil.copyfile(source / name, stage / name)
+              shutil.copyfile(root / "third_party" / "webview2" / "WebView2Loader.x64.dll", stage / "WebView2Loader.dll")
+              env = dict(os.environ, PECOFENCE_INSTANCE=instance, LOCALAPPDATA=str(stage / "local-appdata"),
+                         APPDATA=str(stage / "roaming-appdata"), RUST_LOG="info,pecofence::settings_host=debug")
+              try:
+                  result = subprocess.run([str(stage / "pecofence.exe"), "--portable", "--no-hide-icons",
+                                           *flags, "--exit-after", "8000" if flags else "2500"],
+                                          cwd=stage, env=env, timeout=20, creationflags=subprocess.CREATE_NO_WINDOW)
+                  print(f"Diagnostic {label}: exit 0x{result.returncode & 0xffffffff:08X}")
+              except subprocess.TimeoutExpired:
+                  print(f"Diagnostic {label}: timed out")
+              excerpts(stage)
+
+          def replay_stage(label, without_webview=False):
+              if not stages:
+                  return None
+              original = stages[0]
+              try:
+                  config_text = (original / "config" / "config.json").read_text(encoding="utf-8")
+                  script_text = (original / "languages.txt").read_text(encoding="utf-8")
+                  config = json.loads(config_text)
+                  languages = ("en", "ja", "zh-TW", "ko", "de", "fr", "es", "pt-BR", "ru", "it", "tr", "ar", "zh-CN")
+                  def isolated(settings):
+                      return (settings["autostart"] is False and settings["hideRealIcons"] is False
+                              and settings["peek"]["enabled"] is False and settings["quickHide"]["enabled"] is False)
+                  assert isolated(config["settings"]) and config["settings"]["language"] == "zh-CN"
+                  assert config["layouts"][0]["fences"][0]["title"] == "名称 {1} custom"
+                  lines = script_text.splitlines()
+                  assert lines[0] == "wait-settings-ready 15000" and lines[-2:] == ["sleep 700", "exit"]
+                  assert len(lines) == 2 * len(languages) + 3
+                  for i, tag in enumerate(languages):
+                      pos = 1 + 2 * i
+                      assert lines[pos].startswith("message ") and lines[pos + 1] == "sleep 180"
+                      msg = json.loads(lines[pos][len("message "):])
+                      assert msg["type"] == "patchSettings"
+                      assert isolated(msg["settings"]) and msg["settings"]["language"] == tag
+              except (OSError, UnicodeError, ValueError, AssertionError, KeyError, IndexError, TypeError):
+                  print(f"Diagnostic {label}: original replay fixture unavailable or unexpected; skipped")
+                  return None
+              instance = "locale-diagnostic-" + uuid.uuid4().hex[:12]
+              stage = cache / instance
+              (stage / "config").mkdir(parents=True)
+              for name in ("pecofence.exe", "pecofence-watchdog.exe", "pecofence-shell.exe"):
+                  shutil.copyfile(source / name, stage / name)
+              shutil.copyfile(root / "third_party" / "webview2" / "WebView2Loader.x64.dll", stage / "WebView2Loader.dll")
+              (stage / "config" / "config.json").write_text(config_text, encoding="utf-8")
+              if without_webview:
+                  script_text = "\n".join(["sleep 1200", *lines[1:]]) + "\n"
+              (stage / "languages.txt").write_text(script_text, encoding="utf-8")
+              env = dict(os.environ, PECOFENCE_INSTANCE=instance,
+                         LOCALAPPDATA=str(stage / "local-appdata"), APPDATA=str(stage / "roaming-appdata"),
+                         RUST_LOG="info,pecofence::settings_host=debug")
+              return stage, env
+
+          replay = replay_stage("language switches without WebView2", without_webview=True)
+          if replay:
+              stage, env = replay
+              try:
+                  result = subprocess.run([str(stage / "pecofence.exe"), "--portable", "--no-hide-icons",
+                                           "--test-script", str(stage / "languages.txt"), "--exit-after", "18000"],
+                                          cwd=stage, env=env, timeout=25, creationflags=subprocess.CREATE_NO_WINDOW)
+                  print(f"Diagnostic language switches without WebView2: exit 0x{result.returncode & 0xffffffff:08X}")
+              except subprocess.TimeoutExpired:
+                  print("Diagnostic language switches without WebView2: timed out")
+              excerpts(stage)
+
+          # Only use the debugger already installed on this hosted Windows image. Do
+          # not follow child processes or publish a dump, debugger log, paths or raw addresses.
+          debugger_paths = [pathlib.Path(os.environ[key]) / "Windows Kits" / "10" / "Debuggers" / "x64" / "cdb.exe"
+                            for key in ("ProgramFiles(x86)", "ProgramFiles") if os.environ.get(key)]
+          cdb = next((p for p in debugger_paths if p.is_file()), None)
+          if cdb is None:
+              print("Diagnostic CDB replay: Windows SDK x64 debugger unavailable; skipped")
+          else:
+              replay = replay_stage("CDB faulting-thread stack")
+              if replay:
+                  stage, env = replay
+                  commands = stage / "cdb-commands.txt"
+                  commands.write_text('sxe -c ".echo PECO_STACK_START; knL 0x18; .echo PECO_STACK_END; q" 0xe0464645\ng\n', encoding="ascii")
+                  # Absolute local PDB path; do not fetch or publish symbols from any service.
+                  env.pop("_NT_ALT_SYMBOL_PATH", None)
+                  env["_NT_SYMBOL_PATH"] = str(source)
+                  env.pop("_NT_SOURCE_PATH", None)
+                  argv = [str(cdb), "-G", "-noshell", "-y", str(source), "-cf", str(commands),
+                          str(stage / "pecofence.exe"), "--portable", "--no-hide-icons", "--open-settings",
+                          "--test-script", str(stage / "languages.txt"), "--exit-after", "30000"]
+                  output = ""
+                  try:
+                      result = subprocess.run(argv, cwd=stage, env=env, timeout=40,
+                                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                              stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
+                      output = result.stdout.decode("utf-8", errors="replace")
+                      print(f"Diagnostic CDB replay: debugger exit 0x{result.returncode & 0xffffffff:08X}")
+                  except subprocess.TimeoutExpired as error:
+                      # subprocess.run terminates this debugger; Win32's default
+                      # kill-on-debugger-exit only ends its dedicated debuggee.
+                      output = (error.output or b"").decode("utf-8", errors="replace")
+                      print("Diagnostic CDB replay: timed out")
+                  active = False
+                  frames = []
+                  for line in output.splitlines():
+                      if line.strip() == "PECO_STACK_START":
+                          active = True
+                      elif line.strip() == "PECO_STACK_END":
+                          break
+                      elif active:
+                          match = re.search(r"(?<![A-Za-z0-9_])[A-Za-z][A-Za-z0-9_.-]{0,60}(?:![A-Za-z0-9_?@$:<>,.~*()+-]{1,150}(?:\+0x[0-9a-fA-F]+)?|\+0x[0-9a-fA-F]+)(?![A-Za-z0-9_])", line)
+                          if match:
+                              frames.append(match.group(0))
+                  print(f"Diagnostic CDB whitelisted faulting-thread frames: {min(len(frames), 24)}")
+                  for frame in frames[:24]:
+                      print("PecoFence QA frame:", frame)
+                  excerpts(stage)
+          '@ | python -
+          try {
+            $events = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000; StartTime=$started} -ErrorAction Stop
+            foreach ($event in $events) {
+              $fields = @{}
+              ([xml]$event.ToXml()).Event.EventData.Data | ForEach-Object {
+                $fields[$_.GetAttribute('Name')] = $_.InnerText
+              }
+              if ($fields.AppName -ieq 'pecofence.exe') {
+                Write-Output ("PecoFence Windows Application Error: module={0}; exception={1}; offset={2}" -f
+                  $fields.ModuleName, $fields.ExceptionCode, $fields.FaultingOffset)
+              }
+            }
+          } catch { Write-Output 'No matching Windows Application Error data available.' }
+          throw "Native Settings smoke failed (unchanged gate, Python exit $gate); binary not uploaded."
+      - name: Stage the exact matching EXE setup and checksum
+        shell: pwsh
+        run: |
+          $from = 'dist/pecofence-v0.5.6-x64-setup.exe'
+          $to = 'dist/pecofence-v0.5.6-x64-arabic-setup.exe'
+          if ((Get-FileHash $from).Hash -ine (Get-Content -LiteralPath "$from.sha256").Split(' ')[0]) { throw 'Setup checksum failed' }
+          Copy-Item -LiteralPath $from -Destination $to
+          $hash = (Get-FileHash $to).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath "$to.sha256" -Encoding ascii -Value "$hash  $(Split-Path $to -Leaf)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: PecoFence-Arabic-Next-Windows-x64-candidate
+          path: |
+            dist/pecofence-v0.5.6-x64-arabic-setup.exe
+            dist/pecofence-v0.5.6-x64-arabic-setup.exe.sha256
+            dist/pecofence-v0.5.6-x64-arabic-portable.zip
+            dist/pecofence-v0.5.6-x64-arabic-portable.zip.sha256
+          if-no-files-found: error
+          retention-days: 7
