@@ -30,7 +30,7 @@ https://github.com/user-attachments/assets/c827f059-cfd7-4f6a-bed3-8b00411a7220
   &nbsp;·&nbsp; <a href="docs/readme/README.it.md">Italiano</a>
 </p>
 
-**عن هذه النسخة:** هذه نسخة متفرعة من [المشروع الأصلي لـ Dayuan Jiang](https://github.com/DayuanJiang/PecoFence). يضيف فرع `arabic-preview` تعريبًا تجريبيًا للإعدادات واتجاهًا من اليمين إلى اليسار فيها. لتفعيله في نسخة مبنية من الفرع، افتح **الإعدادات ← عام ← لغة العرض** واختر **العربية (تجريبية)**. النصوص التي لم تُترجم بعد تظهر بالإنجليزية، وقد تبقى بعض القوائم الأصلية بلغتها واتجاهها. راجع [دليل التعريب التجريبي](docs/readme/ARABIC-PREVIEW.md).
+**عن هذه النسخة:** هذه نسخة متفرعة من [المشروع الأصلي لـ Dayuan Jiang](https://github.com/DayuanJiang/PecoFence). لتفعيل العربية، افتح **الإعدادات ← عام ← لغة العرض** واختر **العربية**. راجع [دليل ويندوز بالعربية](https://github.com/osama2005/PecoFence/blob/arabic-stable-0.5.7/docs/readme/ARABIC-WINDOWS.md) و[دليل الاختصارات ومعاينة الملفات](https://github.com/osama2005/PecoFence/blob/arabic-stable-0.5.7/docs/readme/ARABIC-INTERACTIONS.md).
 
 ---
 
@@ -150,7 +150,12 @@ pecofence-cli fence set --all opacity clear
 
 ## تنزيل PecoFence
 
-**نسخة الفرع العربي:** راجع [إصدارات هذه النسخة المتفرعة](https://github.com/osama2005/PecoFence/releases) لمعرفة ما نُشر للتنزيل. لا يعني توفر الكود المصدري أن ملفًا تنفيذيًا بُني أو اختُبر. أي بناء لهذا الفرع ليس بناء Microsoft Store الرسمي ولا يحمل تلقائيًا توقيع المشروع الأصلي.
+**النسخة العربية لويندوز 11 ‏x64:** افتح [صفحة أحدث إصدار عربي](https://github.com/osama2005/PecoFence/releases/latest) واختر:
+
+- **EXE للتثبيت:** للتثبيت أو التحديث فوق النسخة العربية المثبّتة.
+- **ZIP محمول:** فكّ الحزمة كاملة في مجلد مستقل، ثم شغّل `pecofence.exe --portable`. تحفظ النسخة المحمولة إعداداتها بجوار الملف التنفيذي، ولا تستورد إعدادات نسخة أخرى تلقائيًا.
+
+ملفات الفورك غير موقّعة رقميًا. أغلق البرنامج قبل التحديث، ولا تشغّل النسخة العربية والأصلية في الجلسة نفسها.
 
 **النسخة الأصلية:** توفر صفحة [الإصدارات الرسمية](https://github.com/DayuanJiang/PecoFence/releases) حزم المشروع الأصلي. نسخة Microsoft Store الرسمية موقّعة من Microsoft وتتحدّث تلقائيًا.
 
@@ -158,14 +163,14 @@ pecofence-cli fence set --all opacity clear
 
 - **نسخة محمولة (ZIP):** نزّل `pecofence-v<version>-x64-portable.zip` من صفحة الإصدارات الرسمية، وفكّ **الأرشيف كاملًا** في مجلد، ثم شغّل `pecofence.exe`.
 - **مثبّت ويندوز:** يثبّت ملف `pecofence-v<version>-x64-setup.exe` البرنامج لحسابك على ويندوز، ويضيف اختصارًا لقائمة ابدأ وأداة إزالة.
-- **winget:** يثبّت الأمر `winget install DayuanJiang.PecoFence` النسخة المحمولة الأصلية، وليس النسخة التجريبية العربية.
+- **winget:** يثبّت الأمر `winget install DayuanJiang.PecoFence` النسخة المحمولة الأصلية، وليس إصدار هذا الفورك العربي.
 
 <details>
 <summary><strong>المتطلبات والإعدادات وملاحظات الاستخدام</strong></summary>
 
 - ويندوز 10 إصدار 1809 أو أحدث (أو 2004 فأحدث لنسخة Microsoft Store)، أو ويندوز 11 إصدار 22H2 أو أحدث. تحتاج صفحة الإعدادات إلى Microsoft Edge WebView2 Runtime، وهو مرفق مع ويندوز 11. ثبّته من Microsoft على ويندوز 10 إذا لم تفتح الإعدادات.
 - يُنشئ التشغيل الأول أربع لوحات باللغة المحددة: البرامج، والمجلدات، والملفات والمستندات، وسطح المكتب. تعود أيقونات سطح مكتب ويندوز عند الخروج.
-- تحفظ الإعدادات في `%APPDATA%\PecoFence\config.json`. استخدم الخيار `--portable` لحفظها في مجلد `config` بجوار الملف التنفيذي.
+- تحفظ النسخة الأصلية إعداداتها في `%APPDATA%\PecoFence\config.json`، والنسخة العربية المثبّتة في `%APPDATA%\PecoFenceArabic\config.json`، كلٌ على حدة. استخدم الخيار `--portable` لحفظها في مجلد `config` بجوار الملف التنفيذي.
 - قد لا تكون بعض حزم ZIP أو ملفات التثبيت موقَّعة. تحقّق من مصدر الملف ومن التوقيع المنشور قبل التشغيل، واقرأ أي تحذير يعرضه ويندوز.
 
 [دليل النسخة المحمولة](docs/PORTABLE.md) · [دليل اللغات](docs/LOCALIZATION.md) · [دليل مثبت ويندوز](docs/INSTALLER.md)
