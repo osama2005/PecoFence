@@ -1,0 +1,37 @@
+name: Verify native Presentation visibility
+on:
+  push:
+    branches: [peconext-presentation-ci]
+    paths: ['.github/workflows/peconext-presentation-ci.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: github.repository == 'osama2005/PecoFence'
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact source and catalogs
+        shell: pwsh
+        run: |
+          $tested = git rev-parse HEAD^
+          if ($LASTEXITCODE -ne 0 -or $tested -cne '1e7cbefa1e68c218e8e8e5bd65153353a54ee0d8') { throw 'Unreviewed source' }
+          $changes = @(git diff-tree --no-commit-id --name-only -r HEAD)
+          if ($LASTEXITCODE -ne 0 -or $changes.Count -ne 1 -or $changes[0] -cne '.github/workflows/peconext-presentation-ci.yml') { throw 'Unexpected workflow commit' }
+          python scripts/check-locales.py
+          if ($LASTEXITCODE -ne 0) { throw 'Locale catalogs failed' }
+          node scripts/test-arabic-catalog.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Arabic localization failed' }
+      - name: Build and exercise native Windows visibility
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.95.0-x86_64-pc-windows-msvc --profile minimal
+          if ($LASTEXITCODE -ne 0) { throw 'Rust setup failed' }
+          cargo +1.95.0-x86_64-pc-windows-msvc build --locked -p pecofence -p pecofence-watchdog -p pecofence-shell
+          if ($LASTEXITCODE -ne 0) { throw 'Native debug build failed' }
+          python scripts/test-windows-presentation.py --binary target/debug/pecofence.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Native Presentation fixture failed' }
