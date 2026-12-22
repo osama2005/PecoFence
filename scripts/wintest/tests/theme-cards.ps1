@@ -1,6 +1,6 @@
-# The ready-made themes of Settings › 常规 › 外观 › 主题风格 (round 2026-11-27; usage statistics:
+# The ready-made themes of Settings › 外观 › 主题风格 (round 2026-11-27; usage statistics:
 # 330 installs clicked 自定义 and 49 stayed; feedback #234 asked for an opaque look). Parts ($Part):
-#   page    (a debug build: the page is read over CDP, the clicks are real) the four themes are
+#   page    (a debug build: the page is read over CDP, the clicks are real) the five themes are
 #           cards beside Fluent and Liquid Glass and one click applies each; 「用主题文件自己做
 #           一个」 opens the list of theme files, 打开主题文件夹 makes the folder with one file to
 #           change; the example files 0.5.1 wrote are listed only once changed, or while chosen
@@ -11,11 +11,11 @@
 #           (自定义 up to 0.5.1, 纯色 now): for a before / after pair
 # run.sh --bin target/wintest-bin-debug --extra ui/themes tests/theme-cards.ps1
 # run.sh --extra DIR --var Part=strip [--var Looks=a,b] [--var Walls=light,dark,busy] tests/theme-cards.ps1
-#   a look is fluent | glass | a ready-made theme's name (solid, frosted, warm, midnight) |
+#   a look is fluent | glass | a ready-made theme's name (solid, frosted, warm, midnight, quiet) |
 #   file_<name> (DIR\<name>.json, copied into the themes folder: this also runs on older builds)
 #   a wallpaper is light | dark (two of Windows' pictures) | busy (DIR\busy.jpg, or a drawn one)
 if (-not (Get-Variable Part -ErrorAction SilentlyContinue)) { $Part = 'page,solid' }
-if (-not (Get-Variable Looks -ErrorAction SilentlyContinue)) { $Looks = 'fluent,glass,solid,frosted,warm,midnight' }
+if (-not (Get-Variable Looks -ErrorAction SilentlyContinue)) { $Looks = 'fluent,glass,solid,frosted,warm,midnight,quiet' }
 if (-not (Get-Variable Walls -ErrorAction SilentlyContinue)) { $Walls = 'light,dark,busy' }
 trap { PfTrap $_; continue }
 
@@ -65,24 +65,29 @@ function TcPage() {
   Case 'page: the ready-made themes are cards'
   Check 'a debug build (the page is reached over CDP)' $PfDebugBuild
   Check 'settings open over CDP' (PfSettings)
+  PageClick 'nav a[data-page=appearance]'; Start-Sleep -Milliseconds 500
+  Check 'the Appearance page is open' (Js "document.getElementById('page-appearance').classList.contains('on')")
   $cards = Js "[...document.querySelectorAll('#desktopPreview .tile input')].map(i => i.value).join()"
-  Check 'the cards are Fluent, Liquid Glass and the four themes' ($cards -eq 'fluent,liquidGlass,builtin:solid,builtin:frosted,builtin:warm,builtin:midnight') "cards=$cards"
+  Check 'the cards are Fluent, Liquid Glass and the four themes' ($cards -eq 'fluent,liquidGlass,builtin:solid,builtin:frosted,builtin:warm,builtin:midnight,builtin:quiet') "cards=$cards"
   $names = Js "[...document.querySelectorAll('#desktopPreview .tile-ready .cap')].map(c => c.textContent).join()"
-  Check 'the theme cards carry their names' ($names -eq '纯色,磨砂玻璃,暖色,夜蓝') "names=$names"
+  Check 'the theme cards carry their names' ($names -eq '纯色,磨砂玻璃,暖色,夜蓝,宁静') "names=$names"
   $box = Js "(() => { const b = [...document.querySelectorAll('#desktopPreview .tile')].map(t => t.getBoundingClientRect()); return { rows: new Set(b.map(r => Math.round(r.top))).size, sizes: new Set(b.map(r => Math.round(r.width) + 'x' + Math.round(r.height))).size, first: Math.round(b[0].width) + 'x' + Math.round(b[0].height) }; })()"
-  Check 'two rows of three, every card the size of the Fluent card' ($box.rows -eq 2 -and $box.sizes -eq 1) "rows=$($box.rows) sizes=$($box.sizes) first=$($box.first)"
-  foreach ($name in 'solid', 'frosted', 'warm', 'midnight') {
+  Check 'seven cards wrap and every card is the size of the Fluent card' ($box.rows -ge 2 -and $box.sizes -eq 1) "rows=$($box.rows) sizes=$($box.sizes) first=$($box.first)"
+  foreach ($name in 'solid', 'frosted', 'warm', 'midnight', 'quiet') {
     $bad = TcNotLoaded
     PageClick ('.tile:has(input[value="builtin:' + $name + '"])'); Start-Sleep -Milliseconds 1200
     $l = TcList
     $logged = PfWaitLog ('theme refreshed.* theme="?builtin:' + $name + '"? loaded=true') 5
     Check "one click on the card of $name applies it, and the log names the theme" ((TcTheme) -eq "builtin:$name" -and $l.card -eq "builtin:$name" -and -not $l.error -and (TcNotLoaded) -eq $bad -and [bool]$logged) "customTheme=$(TcTheme) card=$($l.card) error=$($l.error) not loaded=$((TcNotLoaded) - $bad) log=$(if ("$logged" -match '(theme refreshed.*)$') { $Matches[1] })"
   }
+  PageClick '#applyQuietLayout'; Start-Sleep -Milliseconds 600
+  $prefs = PfJson settings get
+  Check 'Quiet layout keeps titles and collapsed count visible' ($prefs.customTheme -eq 'builtin:quiet' -and $prefs.rollUp.compactRolled -and -not $prefs.rollUp.hideCountAndChevron -and -not $prefs.rollUp.titleOnHover)
   $glass = Js "document.documentElement.classList.contains('liquid-glass')"
   PageClick ('.tile:has(input[value="builtin:frosted"])'); Start-Sleep -Milliseconds 1200
   Check '磨砂玻璃 stands on Liquid Glass, 夜蓝 on Fluent' ((Js "document.documentElement.classList.contains('liquid-glass')") -and -not $glass) ''
   Shot 'page-10-frosted-chosen'
-  PageClick 'label.tile-fluent'; Start-Sleep -Milliseconds 1200
+  PageClick 'label.tile-fluent:not(.tile-ready)'; Start-Sleep -Milliseconds 1200
   $l = TcList
   Check 'the Fluent card goes back to the built-in style' ((TcTheme) -eq '' -and $l.card -eq 'fluent' -and -not $l.open) "customTheme=$(TcTheme) card=$($l.card) open=$($l.open)"
 
@@ -128,7 +133,7 @@ function TcPage() {
   PageClick ('.tile:has(input[value="builtin:warm"])'); Start-Sleep -Milliseconds 1500
   $l = TcList
   Check 'a card takes the old example''s place, which leaves the list' ((TcTheme) -eq 'builtin:warm' -and $l.card -eq 'builtin:warm' -and $l.value -eq '' -and $l.rows -eq '选一个主题文件|大圆角|我的主题') "customTheme=$(TcTheme) list=$($l | ConvertTo-Json -Compress)"
-  PageClick 'label.tile-fluent'; Start-Sleep -Milliseconds 800
+  PageClick 'label.tile-fluent:not(.tile-ready)'; Start-Sleep -Milliseconds 800
   [G]::KeyDown(0x12); [G]::Press(0x73); [G]::KeyUp(0x12); Start-Sleep -Milliseconds 1200
 }
 
