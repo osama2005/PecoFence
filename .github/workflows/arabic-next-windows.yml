@@ -25,10 +25,10 @@ jobs:
       - name: Pin the reviewed Arabic final source
         shell: pwsh
         env:
-          REVIEWED_SOURCE: 'f3e0f85e1779b1123ea8f5b2313c2ae43b29f7bc'
+          REVIEWED_SOURCE: '293686b71287668875d2af5270d228d862067ecf'
         run: |
           $actual = git rev-parse HEAD^
-          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:REVIEWED_SOURCE) { throw 'Unexpected preview source' }
+          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:REVIEWED_SOURCE) { throw 'Unexpected Arabic 0.5.7 source' }
           $changed = @(git diff-tree --no-commit-id --name-only -r HEAD)
           if ($LASTEXITCODE -ne 0 -or $changed.Count -ne 1 -or $changed[0] -cne '.github/workflows/arabic-next-windows.yml') {
             throw 'Unreviewed source changes on build commit'
@@ -65,6 +65,11 @@ jobs:
         run: |
           python scripts/test-windows-packaging.py --repository osama2005/PecoFence --language ar --fork-destination-guard
           if ($LASTEXITCODE -ne 0) { throw 'Arabic installer integration tests failed' }
+      - name: Exercise presentation mode including excluded and collapsed panels
+        shell: pwsh
+        run: |
+          python scripts/test-windows-presentation.py --binary target/package/release/pecofence.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Presentation verification failed' }
       - name: Verify actual installed-mode isolation from stock PecoFence
         shell: pwsh
         run: |
@@ -298,8 +303,8 @@ jobs:
       - name: Stage the exact matching EXE setup and checksum
         shell: pwsh
         run: |
-          $from = 'dist/pecofence-v0.5.6-x64-setup.exe'
-          $to = 'dist/pecofence-v0.5.6-x64-arabic-setup.exe'
+          $from = 'dist/pecofence-v0.5.7-x64-setup.exe'
+          $to = 'dist/pecofence-v0.5.7-x64-arabic-setup.exe'
           if ((Get-FileHash $from).Hash -ine (Get-Content -LiteralPath "$from.sha256").Split(' ')[0]) { throw 'Setup checksum failed' }
           Copy-Item -LiteralPath $from -Destination $to
           $hash = (Get-FileHash $to).Hash.ToLowerInvariant()
@@ -308,9 +313,9 @@ jobs:
         with:
           name: PecoFence-Arabic-Next-Windows-x64-candidate
           path: |
-            dist/pecofence-v0.5.6-x64-arabic-setup.exe
-            dist/pecofence-v0.5.6-x64-arabic-setup.exe.sha256
-            dist/pecofence-v0.5.6-x64-arabic-portable.zip
-            dist/pecofence-v0.5.6-x64-arabic-portable.zip.sha256
+            dist/pecofence-v0.5.7-x64-arabic-setup.exe
+            dist/pecofence-v0.5.7-x64-arabic-setup.exe.sha256
+            dist/pecofence-v0.5.7-x64-arabic-portable.zip
+            dist/pecofence-v0.5.7-x64-arabic-portable.zip.sha256
           if-no-files-found: error
           retention-days: 7
