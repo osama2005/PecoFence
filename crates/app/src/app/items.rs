@@ -2418,6 +2418,9 @@ impl App {
                 "launch: the shortcut's program is hidden from the Store edition here; opened through rundll32"
             );
             if outcome.is_ok() {
+                if !is_folder {
+                    self.recent_items.opened(from, item);
+                }
                 self.note_opened(item);
                 return;
             }
@@ -2610,6 +2613,9 @@ impl App {
                     tracing::warn!(path = %path.display(), place = shell::path_place(&path), %error, "launch failed")
                 }
                 (None, Some((item, from)), None) => {
+                    if !is_folder {
+                        self.recent_items.opened(from, item);
+                    }
                     self.note_opened(item);
                     self.folder_opened(item, from, &path, is_folder);
                     // After the folder tip, which shows at the same moment when it is due.

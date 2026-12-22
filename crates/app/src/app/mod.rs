@@ -91,6 +91,7 @@ mod plugins;
 mod portals;
 mod push;
 mod rating;
+mod recent;
 mod search;
 mod settings;
 mod shared_folder;
@@ -343,6 +344,8 @@ const HOTKEY_WINDOWS_DESKTOP: i32 = 3;
 /// Ctrl+V while Explorer's desktop is in front with its icons hidden (`follow_desktop_paste`).
 /// 4 is the dialog jump's Ctrl+G.
 const HOTKEY_DESKTOP_PASTE: i32 = 5;
+const HOTKEY_TOGGLE_FENCES: i32 = 6;
+const TOGGLE_FENCES_SHORTCUT: &str = "Ctrl+Alt+Shift+F10";
 /// No registered hotkey: 「双击 Ctrl」 that came while a start waited for its reads, handed to
 /// the control window again when the fence windows are made (`App::start_keeps`).
 const HOTKEY_DOUBLE_CTRL_KEPT: i32 = 0x7001;
@@ -844,6 +847,7 @@ pub struct App {
     peek_only: Option<HWND>,
     /// The search list (rows, Everything's answer, a dialog waiting behind the Peek).
     search: search::SearchState,
+    recent_items: recent::RecentItems<FenceId, ItemId>,
     /// 「安装 Everything」 is running winget.
     everything_installing: bool,
     /// A settings slider's live tick is being applied: `apply_cell_snap` waits for the release.
@@ -977,6 +981,7 @@ pub struct App {
     vd_poll_only: bool,
     /// Its shortcut as registered (None = none chosen, or taken).
     windows_desktop_hotkey: Option<Hotkey>,
+    fences_toggle_hotkey: bool,
     /// The chosen shortcut last found taken, so a lasting conflict is told once.
     windows_desktop_hotkey_taken: Option<Hotkey>,
     /// Items put on the clipboard with 剪切 (drawn dimmed) and the clipboard sequence number at
@@ -1819,6 +1824,18 @@ impl App {
                             {
                                 pecofence_core::usage::event_with("hotkey", "plugin");
                                 app.plugin_key_pressed(wparam as i32);
+                            } else {
+                                menu_frames::hotkey_in_menu(wparam, lparam);
+                            }
+                            Some(0)
+                        }
+                        msg::WM_HOTKEY if wparam as i32 == HOTKEY_TOGGLE_FENCES => {
+                            if let Ok(mut guard) = cell.try_borrow_mut()
+                                && let Some(app) = guard.as_mut()
+                            {
+                                if app.fences_toggle_hotkey {
+                                    app.toggle_all_fences("quick hide shortcut");
+                                }
                             } else {
                                 menu_frames::hotkey_in_menu(wparam, lparam);
                             }
@@ -2964,6 +2981,7 @@ impl App {
             peek_passed_over: None,
             peek_only: None,
             search: Default::default(),
+            recent_items: Default::default(),
             everything_installing: false,
             snap_held: false,
             dying: Vec::new(),
@@ -2994,6 +3012,7 @@ impl App {
             desktop_poll: false,
             vd_poll_only: false,
             windows_desktop_hotkey: None,
+            fences_toggle_hotkey: false,
             windows_desktop_hotkey_taken: None,
             desktop_unavailable: false,
             lnk_held: HashMap::new(),
@@ -3077,6 +3096,7 @@ impl App {
         }
         app.sync_peek_hotkey();
         app.sync_windows_desktop_hotkey();
+        app.sync_fences_toggle_hotkey();
         app.sync_dialog_jump();
         app.sync_theme_watcher();
         // The titles and names the first fences show are laid out on a thread from here on,

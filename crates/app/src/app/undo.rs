@@ -545,6 +545,19 @@ impl App {
     pub(super) fn apply_rules_now(&mut self) -> (usize, Option<u64>) {
         let entries = shell::enumerate_desktop();
         let refiled = self.state.apply_rules_all(&entries);
+        self.finish_rule_move(refiled)
+    }
+
+    pub(super) fn apply_reviewed_rules_now(
+        &mut self,
+        approved: &[crate::state::ReviewedRuleMove],
+    ) -> Option<(usize, Option<u64>)> {
+        let entries = shell::enumerate_desktop();
+        let refiled = self.state.apply_reviewed_rules(&entries, approved)?;
+        Some(self.finish_rule_move(refiled))
+    }
+
+    fn finish_rule_move(&mut self, refiled: crate::state::Refiled) -> (usize, Option<u64>) {
         self.refresh_all();
         self.schedule_save();
         if refiled.moved == 0 {
@@ -577,6 +590,10 @@ impl App {
             return;
         };
         self.apply_undo(step, from);
+    }
+
+    pub(super) fn undo_reviewed_rules(&mut self, id: u64) {
+        self.undo_from_notice(UndoNotice::Refiled(id));
     }
 
     /// The 撤销 of a notice: puts that fence back, or those icons, whatever came after it.

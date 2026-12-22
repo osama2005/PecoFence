@@ -153,6 +153,43 @@ pub struct PlannedRuleMove {
     pub by: AssignedBy,
 }
 
+/// The identity and geometry-free membership the user approved in Settings.
+#[derive(Clone, Copy, Debug, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ReviewedRuleMove {
+    pub item: ItemId,
+    pub from: Option<FenceId>,
+    pub to: FenceId,
+}
+
+impl From<&PlannedRuleMove> for ReviewedRuleMove {
+    fn from(m: &PlannedRuleMove) -> Self {
+        Self { item: m.item, from: m.from, to: m.to }
+    }
+}
+
+fn reviewed_plan(
+    plan: Vec<PlannedRuleMove>,
+    approved: &[ReviewedRuleMove],
+) -> Option<Vec<PlannedRuleMove>> {
+    let mut wanted = HashMap::with_capacity(approved.len());
+    for row in approved {
+        if wanted.insert(row.item, (row.from, row.to)).is_some() {
+            return None;
+        }
+    }
+    let mut chosen = Vec::with_capacity(wanted.len());
+    for row in plan {
+        if let Some(place) = wanted.remove(&row.item) {
+            if place != (row.from, row.to) {
+                return None;
+            }
+            chosen.push(row);
+        }
+    }
+    wanted.is_empty().then_some(chosen)
+}
+
 impl SyncReport {
     pub fn changed(&self) -> bool {
         self.added + self.removed + self.updated > 0
@@ -924,6 +961,78 @@ impl AppState {
         self.opened_folders.clear();
         self.show_own_views();
         self.dirty = true;
+    }
+
+    /// Calculates geometry-only restoration for fences already on the selected monitor.
+    /// Prefer a full matching display set; if only this monitor is connected, an exact
+    /// identity and matching display mode from an older saved set is also safe.
+    pub(crate) fn workspace_monitor_geometry(
+        &self,
+        snapshot: uuid::Uuid,
+        monitor: &str,
+    ) -> Vec<(FenceId, pecofence_core::Fence)> {
+        let Some(active) = self.work_areas.iter().find(|w| w.device_path == monitor) else {
+            return Vec::new();
+        };
+        let Some(snap) = self.config.snapshots.iter().find(|s| s.id == snapshot) else {
+            return Vec::new();
+        };
+        let selected = pecofence_core::model::layout_for(&snap.layouts, &self.work_areas)
+            .map(|m| {
+                let layout = &snap.layouts[m.index];
+                let path = m.renamed.iter()
+                    .find_map(|(old, now)| (now == monitor).then_some(old.as_str()))
+                    .unwrap_or(monitor)
+                    .to_owned();
+                (layout, path)
+            })
+            .or_else(|| {
+                // Keep a safe per-display restore when another saved monitor is disconnected.
+                let connected = [active.clone()];
+                snap.layouts.iter().rev().find_map(|layout| {
+                    let old = layout.fingerprint.iter().find(|m| m.device_path == monitor)?;
+                    let single = pecofence_core::Layout {
+                        fingerprint: vec![old.clone()],
+                        fences: Vec::new(),
+                        shown: 0,
+                    };
+                    pecofence_core::model::layout_for(&[single], &connected)
+                        .map(|_| (layout, monitor.to_owned()))
+                })
+            });
+        let Some((saved, source)) = selected else { return Vec::new() };
+        saved.fences.iter()
+            .filter(|f| f.geometry.monitor == source)
+            .filter_map(|f| {
+                let current = self.fence(f.id)?;
+                if current.geometry.monitor != monitor || current.tab_host.is_some() || f.tab_host.is_some() {
+                    return None;
+                }
+                let mut target = f.clone();
+                target.geometry.monitor = monitor.to_owned();
+                (current.geometry != target.geometry || current.rolled_up != target.rolled_up
+                    || current.expanded_h != target.expanded_h || current.bottom_anchored != target.bottom_anchored)
+                    .then_some((f.id, target))
+            })
+            .collect()
+    }
+
+    pub(crate) fn apply_workspace_monitor_geometry(
+        &mut self,
+        updates: Vec<(FenceId, pecofence_core::Fence)>,
+    ) -> usize {
+        let mut n = 0;
+        for (id, target) in updates {
+            if let Some(f) = self.fence_mut(id) {
+                f.geometry = target.geometry;
+                f.rolled_up = target.rolled_up;
+                f.expanded_h = target.expanded_h;
+                f.bottom_anchored = target.bottom_anchored;
+                n += 1;
+            }
+        }
+        self.dirty |= n > 0;
+        n
     }
 
     pub fn delete_snapshot(&mut self, id: uuid::Uuid) -> bool {
@@ -3231,6 +3340,23 @@ impl AppState {
     /// moved icons were, so the step can be undone.
     pub fn apply_rules_all(&mut self, entries: &[DesktopEntry]) -> Refiled {
         let plan = self.plan_rules(entries, false);
+        self.apply_rule_plan(plan)
+    }
+
+    /// Revalidates every approved item before applying any of them. The WebView sends only
+    /// reviewed rows; new entries that were not shown are never added to the batch.
+    pub(crate) fn apply_reviewed_rules(
+        &mut self,
+        entries: &[DesktopEntry],
+        approved: &[ReviewedRuleMove],
+    ) -> Option<Refiled> {
+        let plan = self.plan_rules(entries, false);
+        let chosen = reviewed_plan(plan, approved)?;
+        Some(self.apply_rule_plan(chosen))
+    }
+
+    fn apply_rule_plan(&mut self, plan: Vec<PlannedRuleMove>) -> Refiled {
+        let planned = plan.len();
         let mut refiled = Refiled::default();
         for m in plan {
             let before = self.item_places(&[m.item]);
@@ -3252,7 +3378,7 @@ impl AppState {
         }
         tracing::info!(
             moved = refiled.moved,
-            items = entries.len(),
+            planned,
             rules = self.config.rules.list.len(),
             "rules applied"
         );
@@ -5881,6 +6007,63 @@ mod tests {
         empty.created -= pecofence_core::rules::TMP_SETTLE_SECS as i64;
         state.sync_desktop(&[lnk, empty]);
         assert!(state.config.fence_of_item(0, e).is_some());
+    }
+
+    #[test]
+    fn reviewed_rules_ignore_unchecked_files_and_fail_atomically_on_changed_targets() {
+        use pecofence_core::rules::Rule;
+        let mut state = test_state();
+        let inbox = state.inbox_id().unwrap();
+        let chosen = state.new_fence("PDF", rect(0, 0, 300, 200)).unwrap();
+        let changed = state.new_fence("New destination", rect(300, 0, 600, 200)).unwrap();
+        let entries = [desktop_entry("keep.pdf"), desktop_entry("apply.pdf"), desktop_entry("third.pdf")];
+        state.config.rules.keep_updated = false;
+        state.sync_desktop(&entries);
+        let target_rule = |f| Rule::new("PDF", Target::Fence(f), vec![Cond::Ext(vec!["pdf".to_owned()])]);
+        state.config.rules.list.insert(0, target_rule(chosen));
+        let plan = state.plan_rules(&entries, false);
+        assert_eq!(plan.len(), 3);
+        let approved = ReviewedRuleMove::from(&plan[1]);
+
+        state.config.rules.list[0] = target_rule(changed);
+        assert!(state.apply_reviewed_rules(&entries, &[approved]).is_none());
+        assert!(plan.iter().all(|m| state.config.fence_of_item(0, m.item) == Some(inbox)));
+        state.config.rules.list[0] = target_rule(chosen);
+        assert!(state.apply_reviewed_rules(&entries, &[approved, approved]).is_none());
+        let applied = state.apply_reviewed_rules(&entries, &[approved]).unwrap();
+        assert_eq!(applied.moved, 1);
+        for m in &plan {
+            let current = if m.item == approved.item { chosen } else { inbox };
+            assert_eq!(state.config.fence_of_item(0, m.item), Some(current));
+        }
+        let (to, back) = &applied.places[0];
+        assert_eq!(state.put_items_back(back, *to), 1);
+        assert_eq!(state.config.fence_of_item(0, approved.item), Some(inbox));
+    }
+
+    #[test]
+    fn workspace_monitor_restore_changes_geometry_not_membership_or_other_displays() {
+        let mut state = state_on(vec![monitor("left", 0, 1920, 1040, 96), monitor("right", 1920, 1920, 1040, 96)]);
+        let left = state.new_fence("Left", rect(100, 100, 390, 350)).unwrap();
+        let right = state.new_fence("Right", rect(2020, 100, 2310, 350)).unwrap();
+        let expected_left = state.fence(left).unwrap().geometry.clone();
+        let snapshot = state.save_snapshot("work");
+        let entry = desktop_entry("after.png");
+        state.config.rules.keep_updated = false;
+        state.sync_desktop(&[entry]);
+        let inbox = state.inbox_id().unwrap();
+        let membership_before = state.fence(inbox).unwrap().items.clone();
+        assert!(!membership_before.is_empty());
+        state.fence_mut(left).unwrap().geometry.x += 123.0;
+        state.fence_mut(right).unwrap().geometry.x += 111.0;
+        let keep_right = state.fence(right).unwrap().geometry.clone();
+        assert!(state.workspace_monitor_geometry(snapshot, "unattached").is_empty());
+        let plan = state.workspace_monitor_geometry(snapshot, "left");
+        assert_eq!(plan.iter().map(|m| m.0).collect::<Vec<_>>(), vec![left]);
+        assert_eq!(state.apply_workspace_monitor_geometry(plan), 1);
+        assert_eq!(state.fence(left).unwrap().geometry, expected_left);
+        assert_eq!(state.fence(right).unwrap().geometry, keep_right);
+        assert_eq!(state.fence(inbox).unwrap().items, membership_before);
     }
 
     /// 「立即应用」 sorts the icons on the desktop, also the ones dragged out of a fence to be

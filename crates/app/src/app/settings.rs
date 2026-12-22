@@ -3,6 +3,8 @@
 
 use super::*;
 
+const REVIEW_LIST_LIMIT: usize = 1_000;
+
 /// How to write a theme file (Settings › 常规 › 主题风格 › 自定义 · 主题文件).
 const THEME_GUIDE_URL: &str = "https://github.com/DayuanJiang/PecoFence/blob/main/docs/THEMES.md";
 
@@ -816,6 +818,15 @@ impl App {
         );
     }
 
+    fn inbox_review_count(&self) -> usize {
+        self.state.inbox_id()
+            .and_then(|id| self.state.fence(id))
+            .map_or(0, |f| f.items.iter().filter(|r| {
+                self.state.item(r.item_id)
+                    .is_some_and(|item| item.key.as_path().is_some() && item.orphaned_since.is_none())
+            }).count())
+    }
+
     pub(super) fn settings_state_json(&self) -> String {
         let localization = pecofence_core::i18n::ui_payload();
         let fences: Vec<serde_json::Value> = self
@@ -890,6 +901,7 @@ impl App {
             "configPath": self.state.config_path_on_disk().to_string_lossy(),
             "memoryMb": mem_mb,
             "itemCount": self.state.workspace_item_count(),
+            "inboxReviewCount": self.inbox_review_count(),
             "themeMode": if self.theme_mode == ThemeMode::Dark { "dark" } else { "light" },
             // The style the fences show, which a custom theme's base decides.
             "styleInUse": if self.ctx.theme.borrow().liquid_glass { "liquidGlass" } else { "fluent" },
@@ -939,6 +951,7 @@ impl App {
                     "type": "workspaceSummary",
                     "fenceCount": self.state.fences().len(),
                     "itemCount": self.state.workspace_item_count(),
+                    "inboxReviewCount": self.inbox_review_count(),
                 })
                 .to_string(),
             );
@@ -1101,6 +1114,65 @@ impl App {
         }
     }
 
+    /// List only existing desktop files that have not changed or been launched by PecoFence
+    /// for the selected interval. Other applications' launches are not available here.
+    fn review_stale_desktop(&self, request: &serde_json::Value) {
+        let Some(host) = &self.settings else { return };
+        let days = request.get("days").and_then(|n| n.as_i64()).filter(|n| (1..=365).contains(n)).unwrap_or(30);
+        let cutoff = pecofence_core::now_unix().saturating_sub(days * 86_400);
+        let mut candidates: Vec<_> = shell::enumerate_desktop().into_iter()
+            .filter(|e| !e.is_folder && e.mtime > 0 && e.mtime <= cutoff)
+            .filter_map(|entry| {
+                let id = self.state.item_id_for_path(&entry.path)?;
+                let item = self.state.item(id)?;
+                if item.orphaned_since.is_some() || item.last_opened.is_some_and(|t| t > cutoff) {
+                    return None;
+                }
+                Some((entry, item))
+            })
+            .collect();
+        candidates.sort_by(|(a, _), (b, _)| {
+            a.mtime.cmp(&b.mtime).then_with(|| a.path.cmp(&b.path))
+        });
+        let total = candidates.len();
+        let rows: Vec<_> = candidates.iter().take(REVIEW_LIST_LIMIT).map(|(entry, item)| {
+            serde_json::json!({
+                "name": item.display_name,
+                "path": entry.path,
+                "modified": pecofence_platform::fileinfo::format_local_datetime(entry.mtime),
+                "lastOpened": item.last_opened.map(pecofence_platform::fileinfo::format_local_datetime),
+            })
+        }).collect();
+        host.post_json(&serde_json::json!({
+            "type": "staleDesktopReview", "rows": rows, "total": total,
+        }).to_string());
+    }
+
+    fn restore_workspace_monitor(&mut self, id: uuid::Uuid, monitor: &str) {
+        let plan = self.state.workspace_monitor_geometry(id, monitor);
+        if plan.is_empty() {
+            self.settings_toast(pecofence_core::i18n::text("此显示器没有可恢复的布局变化。"));
+            return;
+        }
+        if !snapshot_room(&mut self.state.config.snapshots, Some(id)) {
+            self.settings_error(&not_done_for_snapshot_limit_text());
+            return;
+        }
+        let before = self.state.save_snapshot(pecofence_core::i18n::text("恢复快照前"));
+        let changed = self.state.apply_workspace_monitor_geometry(plan);
+        self.end_peek_now();
+        self.relayout_from_state_gliding();
+        self.schedule_save();
+        self.push_settings_state();
+        self.settings_kept.restore_undo = Some(before);
+        if let Some(host) = &self.settings {
+            host.post_json(&serde_json::json!({
+                "type": "toast", "undo": "undoRestoreSnapshot",
+                "text": pecofence_core::i18n::format("已恢复此显示器上 {0} 个栅栏的位置。", &[changed.to_string()]),
+            }).to_string());
+        }
+    }
+
     pub(super) fn on_settings_message(&mut self, json: &str) {
         let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else {
             return;
@@ -1238,6 +1310,82 @@ impl App {
                 }
             }
             Some("action") => match v.get("name").and_then(|n| n.as_str()) {
+                Some("previewRules") => {
+                    let entries = shell::enumerate_desktop();
+                    let mut plan = self.state.plan_rules(&entries, false);
+                    // Unplaced files cannot be undone to a previous fence. They will be
+                    // available after desktop sync has assigned them normally.
+                    plan.retain(|m| m.from.is_some());
+                    plan.sort_by(|a, b| {
+                        let name = |id| self.state.item(id).map_or("", |it| it.display_name.as_str());
+                        crate::state::natural_cmp(name(a.item), name(b.item))
+                            .then(a.item.cmp(&b.item))
+                    });
+                    let total = plan.len();
+                    let rows: Vec<_> = plan.iter().take(REVIEW_LIST_LIMIT).filter_map(|m| {
+                        let item = self.state.item(m.item)?;
+                        let from = self.state.fence(m.from?)?;
+                        let to = self.state.fence(m.to)?;
+                        Some(serde_json::json!({
+                            "move": crate::state::ReviewedRuleMove::from(m),
+                            "name": item.display_name,
+                            "path": item.path,
+                            "from": from.title,
+                            "to": to.title,
+                        }))
+                    }).collect();
+                    if let Some(host) = &self.settings {
+                        host.post_json(&serde_json::json!({
+                            "type": "rulesReview", "rows": rows, "total": total,
+                        }).to_string());
+                    }
+                }
+                Some("applyReviewedRules") => {
+                    let Some(approved) = v.get("moves").cloned()
+                        .and_then(|moves| serde_json::from_value::<Vec<crate::state::ReviewedRuleMove>>(moves).ok())
+                        .filter(|moves| !moves.is_empty() && moves.len() <= REVIEW_LIST_LIMIT)
+                    else { return };
+                    if approved.iter().any(|m| m.from.is_none()) {
+                        return;
+                    }
+                    match self.apply_reviewed_rules_now(&approved) {
+                        Some((moved, step)) => {
+                            let text = pecofence_core::i18n::format("已按规则整理 {0} 个项目", &[moved.to_string()]);
+                            if let Some(id) = step {
+                                self.offer_undo_refiled(id, moved);
+                            }
+                            if let Some(host) = &self.settings {
+                                host.post_json(&serde_json::json!({
+                                    "type": "rulesReviewApplied", "text": text, "undoId": step,
+                                }).to_string());
+                            }
+                            self.push_workspace_summary();
+                        }
+                        None => {
+                            if let Some(host) = &self.settings {
+                                host.post_json(&serde_json::json!({
+                                    "type": "rulesReviewStale",
+                                    "text": pecofence_core::i18n::text("整理预览已过期，请重新预览。"),
+                                }).to_string());
+                            }
+                        }
+                    }
+                }
+                Some("undoReviewedRules") => {
+                    if let Some(id) = v.get("id").and_then(|n| n.as_u64()) {
+                        self.undo_reviewed_rules(id);
+                        self.push_workspace_summary();
+                    }
+                }
+                Some("reviewStaleDesktop") => self.review_stale_desktop(&v),
+                Some("restoreWorkspaceMonitor") => {
+                    let id = v.get("id").and_then(|x| x.as_str())
+                        .and_then(|id| uuid::Uuid::parse_str(id).ok());
+                    let monitor = v.get("monitor").and_then(|x| x.as_str());
+                    if let (Some(id), Some(monitor)) = (id, monitor) {
+                        self.restore_workspace_monitor(id, monitor);
+                    }
+                }
                 Some("applyRules") => {
                     // The notice with 撤销 says how many moved; without it, the page does.
                     let (moved, step) = self.apply_rules_now();
@@ -1910,6 +2058,7 @@ impl App {
         self.sync_usage();
         self.sync_peek_hotkey();
         self.sync_windows_desktop_hotkey();
+        self.sync_fences_toggle_hotkey();
         self.sync_dialog_jump();
         if icons_toggled {
             self.desktop_icons_setting_changed();

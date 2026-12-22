@@ -55,18 +55,21 @@ pub fn is_loose_score(score: u32) -> bool {
 /// decides the score (the minimum of the term scores). The whole query is also tried as one
 /// term, so "new folder" is still an exact match for "New folder".
 pub fn match_name(name: &str, query: &str) -> Option<Match> {
-    let query: Vec<char> = query.trim().chars().map(fold).collect();
-    if query.is_empty() {
-        return None;
-    }
+    let query: Vec<char> = query.chars().filter_map(fold).collect();
+    let first = query.iter().position(|c| !c.is_whitespace())?;
+    let last = query.iter().rposition(|c| !c.is_whitespace())?;
+    let query = &query[first..=last];
     let name = Name::new(name);
-    let whole = match_term(&name, &query);
+    let whole = match_term(&name, query);
     let terms: Vec<&[char]> = query
         .split(|c| c.is_whitespace())
         .filter(|t| !t.is_empty())
         .collect();
     if terms.len() == 1 {
-        return whole.map(|(score, ranges)| Match { score, ranges });
+        return whole.map(|(score, ranges)| Match {
+            score,
+            ranges: name.original_ranges(ranges),
+        });
     }
     let mut score = u32::MAX;
     let mut ranges = Vec::new();
@@ -88,27 +91,59 @@ pub fn match_name(name: &str, query: &str) -> Option<Match> {
         (Some(w), Some(s)) => Some(if w.0 >= s.0 { w } else { s }),
         (w, s) => w.or(s),
     };
-    best.map(|(score, ranges)| Match { score, ranges })
+    best.map(|(score, ranges)| Match {
+        score,
+        ranges: name.original_ranges(ranges),
+    })
 }
 
-/// The name as characters, original and folded to lower case (same indices).
+/// Visible search characters and their indices in the unmodified display name.
 struct Name {
     orig: Vec<char>,
     low: Vec<char>,
+    offsets: Option<Vec<usize>>,
+    original_len: usize,
     /// Length without the extension (the whole length when there is none).
     stem: usize,
 }
 
 impl Name {
     fn new(name: &str) -> Self {
-        let orig: Vec<char> = name.chars().collect();
-        let low = orig.iter().map(|&c| fold(c)).collect();
+        let mut orig: Vec<char> = name.chars().collect();
+        let original_len = orig.len();
+        let offsets = if orig.iter().any(|&c| is_arabic_ignorable(c)) {
+            let mut offsets = Vec::with_capacity(original_len);
+            let mut i = 0;
+            orig.retain(|&c| {
+                let keep = !is_arabic_ignorable(c);
+                if keep {
+                    offsets.push(i);
+                }
+                i += 1;
+                keep
+            });
+            Some(offsets)
+        } else {
+            None
+        };
+        let low = orig.iter().copied().filter_map(fold).collect();
         // A leading dot (".gitignore") starts no extension.
         let stem = match orig.iter().rposition(|&c| c == '.') {
             Some(i) if i > 0 => i,
             _ => orig.len(),
         };
-        Name { orig, low, stem }
+        Name { orig, low, offsets, original_len, stem }
+    }
+
+    fn original_ranges(&self, mut ranges: Vec<Range<usize>>) -> Vec<Range<usize>> {
+        if let Some(offsets) = &self.offsets {
+            for range in &mut ranges {
+                // Include trailing combining marks with their base letter.
+                range.start = offsets[range.start];
+                range.end = offsets.get(range.end).copied().unwrap_or(self.original_len);
+            }
+        }
+        ranges
     }
 }
 
@@ -116,6 +151,9 @@ impl Name {
 fn match_term(name: &Name, term: &[char]) -> Option<(u32, Vec<Range<usize>>)> {
     let low = &name.low;
     let (n, m) = (low.len(), term.len());
+    if n == 0 || m == 0 {
+        return None;
+    }
     let found = |kind, ranges: Vec<Range<usize>>| {
         let start = ranges[0].start;
         Some((score(kind, start, n, start < name.stem), ranges))
@@ -170,7 +208,7 @@ fn is_word_start(orig: &[char], i: usize) -> bool {
         || is_cjk(cur)
         || is_cjk(prev)
         || (prev.is_lowercase() && cur.is_uppercase())
-        || (prev.is_alphabetic() && cur.is_ascii_digit())
+        || (prev.is_alphabetic() && fold(cur).is_some_and(|c| c.is_ascii_digit()))
 }
 
 /// Chinese, Japanese and Korean characters and their punctuation.
@@ -179,13 +217,23 @@ fn is_cjk(c: char) -> bool {
         0x2E80..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF | 0x20000..=0x3FFFF)
 }
 
-/// Lower case, one char for one char so indices stay the same.
-fn fold(c: char) -> char {
-    if c.is_ascii() {
-        c.to_ascii_lowercase()
-    } else {
-        c.to_lowercase().next().unwrap_or(c)
+/// Fold only interchangeable Arabic search forms. Do not change the path itself,
+/// fold distinct letters such as ة/ه, or drop non-Arabic combining marks.
+fn fold(c: char) -> Option<char> {
+    if is_arabic_ignorable(c) {
+        return None;
     }
+    Some(match c {
+        'أ' | 'إ' | 'آ' | 'ٱ' => 'ا',
+        '٠'..='٩' => (b'0' + (c as u32 - '٠' as u32) as u8) as char,
+        '۰'..='۹' => (b'0' + (c as u32 - '۰' as u32) as u8) as char,
+        _ if c.is_ascii() => c.to_ascii_lowercase(),
+        _ => c.to_lowercase().next().unwrap_or(c),
+    })
+}
+
+fn is_arabic_ignorable(c: char) -> bool {
+    matches!(c, '\u{0610}'..='\u{061A}' | '\u{0640}' | '\u{064B}'..='\u{065F}' | '\u{0670}')
 }
 
 /// The pinyin syllable of a Chinese character, without tone ("lü" for 绿). The settings page's
@@ -504,6 +552,26 @@ mod tests {
     fn unicode_case_folding_keeps_indices() {
         assert_eq!(ranges("ÄBC İx", "äb"), vec![0..2]);
         assert_eq!(ranges("ÄBC İx", "ix"), vec![4..6]);
+    }
+
+    #[test]
+    fn arabic_search_folds_alef_and_both_digit_sets() {
+        assert_eq!(kind("إدارة ١۲3.pdf", "ادارة 123"), Some(Kind::Exact));
+        assert_eq!(kind("ادارة 123.pdf", "إدارة ۱۲٣"), Some(Kind::Exact));
+        assert_eq!(kind("آثار.pdf", "اثار"), Some(Kind::Exact));
+        assert_eq!(kind("قطة.pdf", "قطه"), None);
+        assert_eq!(kind("صورة ١٢.pdf", "صورة 13"), None);
+    }
+
+    #[test]
+    fn arabic_highlights_keep_original_character_boundaries() {
+        assert_eq!(ranges("إِدَارَة ١٢.pdf", "ادارة"), vec![0..8]);
+        assert_eq!(ranges("مـُلَفّ ۴.png", "ملف"), vec![0..7]);
+        assert_eq!(ranges("إِدَارَة ١٢.pdf", "12"), vec![9..11]);
+        assert_eq!(ranges("إِدَارَة ١٢.pdf", "12 إدارة"), vec![0..8, 9..11]);
+        assert_eq!(ranges("مُـلف 9.png", "مُلف"), vec![0..5]);
+        assert_eq!(match_name("إدارة.pdf", "ِ َ"), None);
+        assert_eq!(match_name("َِ", "ا"), None);
     }
 
     /// Run with `cargo test --release -p pecofence-core matcher::tests::timing -- --ignored --nocapture`.

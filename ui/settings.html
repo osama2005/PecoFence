@@ -107,6 +107,31 @@
   /* The selected row answers the pointer too: a stronger tint under it, a weaker one pressed. */
   nav a.sel:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
   nav a.sel:active { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  nav a[aria-current=page]::after { content: ""; position: absolute; inset-inline-start: 0;
+    inset-block: 9px; width: 2px; border-radius: 2px; background: var(--accent); }
+  :root[dir=rtl] .app > nav { border-inline-end: 1px solid var(--line); }
+  :root[dir=rtl] main { padding-inline: calc(20px + var(--room) * .075) calc(24px + var(--room) * .1); }
+  .fence-appearance-demo { display: grid; gap: 12px; width: 100%; padding: 12px; border-radius: 10px;
+    background: var(--wall); }
+  .fence-appearance-demo .sample { min-width: 0; padding: 12px; border: 1px solid var(--mini-stroke);
+    border-radius: 12px; background: color-mix(in srgb, var(--mini-panel) var(--preview-density, 100%), transparent); }
+  .fence-appearance-demo .sample-title { display: flex; align-items: center; gap: 8px; min-width: 0;
+    font-size: var(--preview-heading, 15px); line-height: 1.5; font-weight: 600;
+    color: #fff; text-shadow: 0 1px 3px #000c; }
+  .fence-appearance-demo .sample-title bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fence-appearance-demo .sample-title::before { content: ""; width: 4px; height: 1em; border-radius: 20px;
+    flex: none; background: var(--sample-accent, var(--accent)); }
+  .fence-appearance-demo .sample-icons { display: flex; gap: 12px; padding-block-start: 8px; }
+  .fence-appearance-demo .sample-icons .ic { color: #fff; text-shadow: 0 1px 3px #000c; }
+  .fence-appearance-demo .sample-collapsed { justify-self: start; max-width: 100%; }
+  .fence-appearance-demo .sample-count { font-size: .8em; font-variant-numeric: tabular-nums; }
+  .fence-appearance-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+  .fence-appearance-controls > label { display: grid; gap: 4px; }
+  .fence-appearance-controls select { min-width: 0; max-width: 100%; }
+  @media (forced-colors: active) {
+    nav a[aria-current=page]::after { background: Highlight; }
+    .fence-appearance-demo .sample-title, .fence-appearance-demo .sample-icons .ic { color: CanvasText; text-shadow: none; }
+  }
   /* 查找设置: the box under the brand; its list floats over the page (the nav scrolls, so the
      list is fixed to the window and placed under the box). */
   .nav-search { position: relative; margin: 0 4px 12px; }
@@ -783,6 +808,7 @@
     <a href="#general" class="sel" data-page="general" aria-label="常规" title="常规"><span class="ic">&#xE713;</span><span class="nav-text">常规</span></a>
     <a href="#peek" data-page="peek" aria-label="速览与搜索" title="速览与搜索"><span class="ic">&#xE721;</span><span class="nav-text">速览与搜索</span></a>
     <a href="#fences" data-page="fences" aria-label="栅栏" title="栅栏"><span class="ic">&#xE71D;</span><span class="nav-text">栅栏</span></a>
+    <a href="#appearance" data-page="appearance" aria-label="外观" title="外观"><span class="ic">&#xE771;</span><span class="nav-text">外观</span></a>
     <a href="#rules" data-page="rules" aria-label="整理规则" title="整理规则"><span class="ic">&#xE8FD;</span><span class="nav-text">整理规则</span></a>
     <a href="#tools" data-page="tools" aria-label="小工具" title="小工具"><span class="ic">&#xEA86;</span><span class="nav-text">小工具</span></a>
     <a href="#layout" data-page="layout" aria-label="布局与备份" title="布局与备份"><span class="ic">&#xE7F4;</span><span class="nav-text">布局与备份</span></a>
@@ -795,41 +821,6 @@
       <h3>语言</h3>
       <div class="card"><div class="l"><span class="ic">&#xE774;</span><div><div class="t">显示语言</div><div class="s">立即切换界面语言；你的文件和自定义名称保持不变</div></div></div>
         <select id="language" data-bind="language"><option value="system">跟随系统</option><option value="zh-CN" data-language-name>简体中文</option><option value="zh-TW" data-language-name>繁體中文</option><option value="en" data-language-name>English</option><option value="ja" data-language-name>日本語</option><option value="ko" data-language-name>한국어</option><option value="de" data-language-name>Deutsch</option><option value="fr" data-language-name>Français</option><option value="es" data-language-name>Español</option><option value="pt-BR" data-language-name>Português (Brasil)</option><option value="ru" data-language-name>Русский</option><option value="it" data-language-name>Italiano</option><option value="tr" data-language-name>Türkçe</option><option value="ar" data-language-name>العربية</option></select></div>
-      <h3>外观</h3>
-      <div class="card stack"><div class="l"><span class="ic">&#xE771;</span><div><div class="t" id="themeStyleTitle">主题风格</div></div></div>
-        <div class="style-tiles" id="desktopPreview" role="radiogroup" aria-labelledby="themeStyleTitle">
-          <label class="tile tile-fluent"><input type="radio" name="themeStyle" value="fluent">
-            <span class="shot" aria-hidden="true"><span class="mini-fence"><span class="preview-title">工作空间</span><span class="mini-items"><span class="file-icon folder ic">&#xE8B7;</span><span class="file-icon ic">&#xE8A5;</span><span class="file-icon sheet ic">&#xE9F9;</span></span></span></span>
-            <span class="cap">Fluent · 经典</span></label>
-          <label class="tile tile-glass"><input type="radio" name="themeStyle" value="liquidGlass">
-            <span class="shot" aria-hidden="true"><span class="mini-fence"><span class="preview-title">工作空间</span><span class="mini-items"><span class="file-icon folder ic">&#xE8B7;</span><span class="file-icon ic">&#xE8A5;</span><span class="file-icon sheet ic">&#xE9F9;</span></span></span></span>
-            <span class="cap">Liquid Glass · 液态玻璃</span></label>
-        </div>
-        <div class="s style-note" id="liveWallpaperNote" aria-live="polite" hidden></div>
-        <details class="own-theme" id="ownTheme"><summary class="s"><span>用主题文件自己做一个</span><span class="ic chev">&#xE70D;</span></summary>
-          <div class="theme-files">
-            <div class="actions"><select id="customTheme" aria-label="主题文件"></select><button id="openThemes">打开主题文件夹</button><button id="themeGuide">写法说明</button></div>
-            <div class="s" id="customThemeHelp"></div>
-            <div class="s error" id="customThemeError" aria-live="polite" hidden></div>
-          </div></details></div>
-      <div class="card" id="liveRealtimeCard"><div class="l"><span class="ic" data-alt="&#xE7C4;">&#xE7C4;</span><div><div class="t">动态壁纸实时渲染</div><div class="s">Liquid Glass 栅栏里显示正在播放的壁纸；关闭后显示壁纸的静止截图或半透明玻璃</div></div></div><div class="toggle" role="switch" tabindex="0" data-bind="liveWallpaper.realtime"></div></div>
-      <div class="card" id="liveFpsCard"><div class="l"><span class="ic">&#xE9D9;</span><div><div class="t">实时帧率</div><div class="s">每秒从动态壁纸取多少帧</div></div></div>
-        <select data-bind="liveWallpaper.fps"><option value="15">15 fps</option><option value="30">30 fps</option><option value="60">60 fps</option></select></div>
-      <div class="card"><div class="l"><span class="ic" data-alt="&#xE793;">&#xE7A1;</span><div><div class="t">颜色模式</div></div></div>
-        <select data-bind="theme"><option value="followWindowsMode">跟随 Windows 模式</option><option value="followAppMode">跟随应用模式</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
-      <div class="card"><div class="l"><span class="ic">&#xE700;</span><div><div class="t">菜单颜色</div><div class="s">托盘菜单，以及栅栏和图标的右键菜单</div></div></div>
-        <select data-bind="menuColor"><option value="followMode">跟随颜色模式</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
-      <div class="card" id="menuStyleCard"><div class="l"><span class="ic">&#xE8FD;</span><div><div class="t">菜单样式</div><div class="s">栅栏的右键菜单和托盘菜单的样式。“紧凑”和图标的右键菜单一样；“Windows 11”的行更高，高亮带圆角</div></div></div>
-        <select data-bind="menuStyle"><option value="compact">紧凑</option><option value="windows11">Windows 11</option></select></div>
-      <div class="card"><div class="l"><span class="ic">&#xE8D3;</span><div><div class="t">文字颜色</div><div class="s">图标名称，以及标题颜色为“跟随主题”的栅栏标题和标签页。自动：每个栅栏按它背后壁纸的明暗选深色或浅色</div></div></div>
-        <select data-bind="labelColor"><option value="auto">自动</option><option value="white">白色</option><option value="black">黑色</option></select></div>
-      <div class="card"><div class="l"><span class="ic">&#xE8E4;</span><div><div class="t">标题对齐</div></div></div>
-        <select data-bind="titleAlign"><option value="left">左对齐</option><option value="center">居中</option><option value="right">右对齐</option></select></div>
-      <div class="card"><div class="l"><span class="ic">&#xE8E9;</span><div><div class="t" id="fontTitle">字体</div><div class="s">栅栏标题、标签页和图标名称。默认：用主题文件里的字体，没有就跟随 Windows</div></div></div>
-        <select id="fontFamily" aria-labelledby="fontTitle"></select></div>
-      <div class="card"><div class="l"><span class="ic" data-alt="&#xE8CB;">&#xE7B1;</span><div><div class="t">自动隐藏滚动条</div><div class="s">鼠标移到栅栏上或滚动时才显示</div></div></div><div class="toggle" role="switch" tabindex="0" data-bind="rollUp.hideInactiveScrollbar"></div></div>
-      <div class="card"><div class="l"><span class="ic">&#xE706;</span><div><div class="t">闲置时的不透明度</div><div class="s">鼠标移开时淡化背景、图标和文字；悬停或操作时恢复正常</div></div></div>
-        <select data-bind="idleOpacity"><option value="1">不淡化</option><option value="0.7">70%</option><option value="0.45">45%</option><option value="0.25">25%</option></select></div>
       <h3>图标</h3>
       <div class="card"><div class="l"><span class="ic">&#xE8B9;</span><div><div class="t">默认图标大小</div><div class="s">新建栅栏时使用，每个栅栏可在“栅栏”页或右键菜单中单独设置</div></div></div>
         <div class="slider"><input type="range" id="iconSize" data-bind="iconSize"></div></div>
@@ -894,6 +885,46 @@
       <div class="card"><div class="l"><span class="ic">&#xE80A;</span><div><div class="t">调整大小时按整行整列对齐</div><div class="s">宽度按整列、高度按整行；关闭后可自由调整大小，图标自动铺满</div></div></div><div class="toggle" role="switch" tabindex="0" data-bind="snapping.sizeToCells"></div></div>
     </section>
 
+    <section class="page" id="page-appearance">
+      <header class="page-header"><h2>外观</h2></header>
+      <div class="card stack"><div class="l"><span class="ic">&#xE771;</span><div><div class="t" id="themeStyleTitle">主题风格</div></div></div>
+        <div class="style-tiles" id="desktopPreview" role="radiogroup" aria-labelledby="themeStyleTitle">
+          <label class="tile tile-fluent"><input type="radio" name="themeStyle" value="fluent">
+            <span class="shot" aria-hidden="true"><span class="mini-fence"><span class="preview-title">工作空间</span><span class="mini-items"><span class="file-icon folder ic">&#xE8B7;</span><span class="file-icon ic">&#xE8A5;</span><span class="file-icon sheet ic">&#xE9F9;</span></span></span></span>
+            <span class="cap">Fluent · 经典</span></label>
+          <label class="tile tile-glass"><input type="radio" name="themeStyle" value="liquidGlass">
+            <span class="shot" aria-hidden="true"><span class="mini-fence"><span class="preview-title">工作空间</span><span class="mini-items"><span class="file-icon folder ic">&#xE8B7;</span><span class="file-icon ic">&#xE8A5;</span><span class="file-icon sheet ic">&#xE9F9;</span></span></span></span>
+            <span class="cap">Liquid Glass · 液态玻璃</span></label>
+        </div>
+        <div class="actions"><button id="applyQuietLayout">应用宁静布局</button></div>
+        <div class="s keep">启用宁静主题、标题对齐与紧凑折叠，不移动文件</div>
+        <div class="s style-note" id="liveWallpaperNote" aria-live="polite" hidden></div>
+        <details class="own-theme" id="ownTheme"><summary class="s"><span>用主题文件自己做一个</span><span class="ic chev">&#xE70D;</span></summary>
+          <div class="theme-files">
+            <div class="actions"><select id="customTheme" aria-label="主题文件"></select><button id="openThemes">打开主题文件夹</button><button id="themeGuide">写法说明</button></div>
+            <div class="s" id="customThemeHelp"></div>
+            <div class="s error" id="customThemeError" aria-live="polite" hidden></div>
+          </div></details></div>
+      <div class="card" id="liveRealtimeCard"><div class="l"><span class="ic" data-alt="&#xE7C4;">&#xE7C4;</span><div><div class="t">动态壁纸实时渲染</div><div class="s">Liquid Glass 栅栏里显示正在播放的壁纸；关闭后显示壁纸的静止截图或半透明玻璃</div></div></div><div class="toggle" role="switch" tabindex="0" data-bind="liveWallpaper.realtime"></div></div>
+      <div class="card" id="liveFpsCard"><div class="l"><span class="ic">&#xE9D9;</span><div><div class="t">实时帧率</div><div class="s">每秒从动态壁纸取多少帧</div></div></div>
+        <select data-bind="liveWallpaper.fps"><option value="15">15 fps</option><option value="30">30 fps</option><option value="60">60 fps</option></select></div>
+      <div class="card"><div class="l"><span class="ic" data-alt="&#xE793;">&#xE7A1;</span><div><div class="t">颜色模式</div></div></div>
+        <select data-bind="theme"><option value="followWindowsMode">跟随 Windows 模式</option><option value="followAppMode">跟随应用模式</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
+      <div class="card"><div class="l"><span class="ic">&#xE700;</span><div><div class="t">菜单颜色</div><div class="s">托盘菜单，以及栅栏和图标的右键菜单</div></div></div>
+        <select data-bind="menuColor"><option value="followMode">跟随颜色模式</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
+      <div class="card" id="menuStyleCard"><div class="l"><span class="ic">&#xE8FD;</span><div><div class="t">菜单样式</div><div class="s">栅栏的右键菜单和托盘菜单的样式。“紧凑”和图标的右键菜单一样；“Windows 11”的行更高，高亮带圆角</div></div></div>
+        <select data-bind="menuStyle"><option value="compact">紧凑</option><option value="windows11">Windows 11</option></select></div>
+      <div class="card"><div class="l"><span class="ic">&#xE8D3;</span><div><div class="t">文字颜色</div><div class="s">图标名称，以及标题颜色为“跟随主题”的栅栏标题和标签页。自动：每个栅栏按它背后壁纸的明暗选深色或浅色</div></div></div>
+        <select data-bind="labelColor"><option value="auto">自动</option><option value="white">白色</option><option value="black">黑色</option></select></div>
+      <div class="card"><div class="l"><span class="ic">&#xE8E4;</span><div><div class="t">标题对齐</div></div></div>
+        <select data-bind="titleAlign"><option value="left">左对齐</option><option value="center">居中</option><option value="right">右对齐</option></select></div>
+      <div class="card"><div class="l"><span class="ic">&#xE8E9;</span><div><div class="t" id="fontTitle">字体</div><div class="s">栅栏标题、标签页和图标名称。默认：用主题文件里的字体，没有就跟随 Windows</div></div></div>
+        <select id="fontFamily" aria-labelledby="fontTitle"></select></div>
+      <div class="card"><div class="l"><span class="ic" data-alt="&#xE8CB;">&#xE7B1;</span><div><div class="t">自动隐藏滚动条</div><div class="s">鼠标移到栅栏上或滚动时才显示</div></div></div><div class="toggle" role="switch" tabindex="0" data-bind="rollUp.hideInactiveScrollbar"></div></div>
+      <div class="card"><div class="l"><span class="ic">&#xE706;</span><div><div class="t">闲置时的不透明度</div><div class="s">鼠标移开时淡化背景、图标和文字；悬停或操作时恢复正常</div></div></div>
+        <select data-bind="idleOpacity"><option value="1">不淡化</option><option value="0.7">70%</option><option value="0.45">45%</option><option value="0.25">25%</option></select></div>
+    </section>
+
     <section class="page" id="page-peek">
       <header class="page-header"><h2>速览与搜索</h2></header>
       <p class="page-lede">按快捷键，所有栅栏浮到窗口前面。这时直接打字，就能搜索栅栏里的图标。装了 Everything，还能搜整台电脑。</p>
@@ -920,12 +951,15 @@
 
     <section class="page" id="page-fences">
       <header class="page-header"><h2>栅栏</h2></header>
+      <div class="card" id="layoutLockCard"><div class="l"><span class="ic">&#xE72E;</span><div class="t" id="layoutLockLabel">锁定位置和大小</div></div>
+        <button id="lockFenceLayout">锁定所有栅栏</button></div>
       <div class="picker"><span class="fence-dot" id="fenceDot" aria-hidden="true"></span><select id="fenceSel" aria-label="选择栅栏"></select><span class="picker-count" id="fenceBadge"></span></div>
       <p class="picker-note" id="fenceHostNote">外观、锁定和自动高度对整组标签页生效</p>
       <div class="card" id="fenceEmpty" style="display:none"><div class="s" id="fenceEmptyText">桌面上还没有栅栏。可以从托盘菜单新建，或在桌面空白处拖出一个矩形。</div></div>
       <div id="fenceBody">
       <div class="card"><div class="l"><span class="ic">&#xE8AC;</span><div><div class="t">栅栏名称</div></div></div>
         <input type="text" id="fenceTitle" data-fence="title" maxlength="120"></div>
+      <div class="card"><div class="l"><span class="ic">&#xE72E;</span><div><div class="t">锁定位置和大小</div><div class="s">边框不再可拖动缩放；标题仍可点击、右键、双击。鼠标移到栅栏上时，标题栏里会显示一个锁的图标</div></div></div><div class="toggle" role="switch" tabindex="0" data-fence="locked"></div></div>
       <div class="card" id="fenceAutoHeight"><div class="l"><span class="ic">&#xE745;</span><div><div class="t">自动高度</div><div class="s">高度跟随内容行数，内容增减时平滑过渡</div></div></div><div class="toggle" role="switch" tabindex="0" data-fence="autoHeight"></div></div>
       <div id="fenceSmartGroup">
       <h3>搜索条件</h3>
@@ -934,8 +968,26 @@
       <div class="card"><div class="l"><span class="ic">&#xE721;</span><div><div class="t">标题前显示放大镜</div><div class="s">一眼看出这个栅栏会自己更新</div></div></div><div class="toggle" role="switch" tabindex="0" data-fence="portalTitleIcon"></div></div>
       </div>
       <h3>外观</h3>
-      <div class="card"><div class="l"><span class="ic">&#xE744;</span><div><div class="t">不透明度</div><div class="s">全透明：平时不显示玻璃，鼠标悬停或栅栏收起时显示。更透明：底色更淡。更厚实：多一层底色</div></div></div>
-        <select id="fenceOpacity" data-fence="opacity"><option value="transparent">全透明</option><option value="clear">更透明</option><option value="default">默认</option><option value="solid">更厚实</option></select></div>
+      <div class="card stack" id="fenceAppearancePreview">
+        <div class="l"><span class="ic">&#xE771;</span><div>
+          <div class="t" id="fencePreviewTitle">外观预览</div>
+          <div class="s keep">应用前查看，文件和位置保持不变</div>
+        </div></div>
+        <div class="fence-appearance-demo" id="fencePreviewDemo" aria-hidden="true">
+          <div class="sample"><div class="sample-title"><bdi class="sample-name"></bdi></div>
+            <div class="sample-icons"><span class="ic">&#xE8B7;</span><span class="ic">&#xE8A5;</span><span class="ic">&#xE9F9;</span></div>
+          </div>
+          <div class="sample sample-collapsed"><div class="sample-title"><bdi class="sample-name"></bdi><span class="sample-count"></span><span class="ic">&#xE70D;</span></div></div>
+        </div>
+        <div class="fence-appearance-controls">
+          <label><span>不透明度</span>
+            <select id="fenceOpacity" data-fence="opacity"><option value="transparent">全透明</option><option value="clear">更透明</option><option value="default">默认</option><option value="solid">更厚实</option></select>
+          </label>
+          <label><span>标题字号</span>
+            <select id="fenceTitleSize" data-fence="titleSize"><option value="small">小</option><option value="normal">标准</option><option value="large">大</option><option value="extraLarge">特大</option></select>
+          </label>
+          <button id="discardFenceAppearance">取消</button><button id="applyFenceAppearance" class="accent">应用</button>
+        </div></div>
       <div class="card" id="fenceTransparentOnHover" hidden><div class="l"><span class="ic">&#xE962;</span><div><div class="t">鼠标移入时保持透明</div><div class="s">鼠标移到栅栏上时，玻璃和隐藏着的标题栏都不出现。按住标题栏原来的位置仍可拖动栅栏，拖动边缘仍可调整大小</div></div></div><div class="toggle" role="switch" tabindex="0" data-fence="transparentOnHover"></div></div>
       <div class="card"><div class="l"><span class="ic">&#xE790;</span><div><div class="t">色调</div><div class="s">给玻璃染上一层颜色，标签页的色条随之变化</div></div></div>
         <div class="swatches" id="fenceTintSwatches" role="radiogroup"></div>
@@ -946,8 +998,7 @@
         <select id="fenceTabColorSel" data-fence="tabColor" hidden><option value="">跟随色调</option></select></div>
       <div class="card"><div class="l"><span class="ic">&#xE8D2;</span><div><div class="t">标题颜色</div><div class="s keep">要跟随色调，请先选一种色调</div></div></div>
         <select id="fenceTitleColor" data-fence="titleColor"><option value="theme">跟随主题</option><option value="tint">跟随色调</option><option value="white">白色</option><option value="black">黑色</option></select></div>
-      <div class="card"><div class="l"><span class="ic">&#xE8E9;</span><div><div class="t">标题字号</div><div class="s">栅栏标题和标签页文字的大小</div></div></div>
-        <select id="fenceTitleSize" data-fence="titleSize"><option value="small">小</option><option value="normal">标准</option><option value="large">大</option><option value="extraLarge">特大</option></select></div>
+
       <div class="card" id="fenceTextSize"><div class="l"><span class="ic">&#xE70B;</span><div><div class="t">文字大小</div><div class="s">栅栏里文字的大小</div></div></div>
         <select id="fenceTextSizeSel" data-fence="textSize"><option value="small">小</option><option value="normal">标准</option><option value="large">大</option><option value="extraLarge">特大</option></select></div>
       <div class="card"><div class="l"><span class="ic">&#xE737;</span><div><div class="t">显示标题栏</div><div class="s">鼠标悬停时显示：平时隐藏标题栏，鼠标移到栅栏上才出现。不显示：栅栏没有标题栏，按住上边缘可以拖动栅栏；标签页排在顶部时，鼠标移上去仍会出现</div></div></div>
@@ -974,7 +1025,6 @@
       <div class="card" id="fenceLayoutAll"><div class="l"><span class="ic">&#xE8C8;</span><div><div class="t">所有栅栏用同样的布局</div><div class="s">把上面的视图、排序、图标大小、间距、名称和对齐用到其他栅栏</div></div></div><button id="fenceLayoutAllBtn">应用到所有栅栏</button></div>
       </div>
       <h3>行为</h3>
-      <div class="card"><div class="l"><span class="ic">&#xE72E;</span><div><div class="t">锁定位置和大小</div><div class="s">边框不再可拖动缩放；标题仍可点击、右键、双击。鼠标移到栅栏上时，标题栏里会显示一个锁的图标</div></div></div><div class="toggle" role="switch" tabindex="0" data-fence="locked"></div></div>
       <div class="card"><div class="l"><span class="ic">&#xE70E;</span><div><div class="t">向上展开</div><div class="s">上方放得下时向上展开，放不下就向下展开；标题栏留在原处。适合放在任务栏上方的栅栏</div></div></div><div class="toggle" role="switch" tabindex="0" data-fence="expandUpward"></div></div>
       <div class="card" id="fenceVdCard"><div class="l"><span class="ic">&#xE7C4;</span><div><div class="t">在哪个虚拟桌面显示</div><div class="s">按 Win+Ctrl+左右键切换虚拟桌面时，不属于那个桌面的栅栏会淡出</div></div></div>
         <select id="fenceVd" aria-label="在哪个虚拟桌面显示"></select></div>
@@ -998,7 +1048,29 @@
       <div class="card"><div class="l"><span class="ic">&#xE8CB;</span><div><div class="t">新项目出现在桌面时自动归类</div><div class="s">条件是“快捷方式目标包含”的规则先匹配，其余按列表顺序；都不符合的放进“桌面”栅栏</div></div></div><div class="toggle" role="switch" tabindex="0" data-bind="rules.keepUpdated"></div></div>
       <div class="card"><div class="l"><span class="ic">&#xE718;</span><div><div class="t">不符合任何规则的项目</div><div class="s">应用规则时，已在某个栅栏里但不符合任何规则的项目放在哪里；不符合规则的新项目总是放进“桌面”栅栏</div></div></div>
         <select data-bind="rules.unmatched"><option value="defaultTarget">回到“桌面”栅栏</option><option value="stay">留在当前栅栏</option></select></div>
-      <div class="card"><div class="l"><span class="ic">&#xE8AB;</span><div><div class="t">立即对桌面上的全部项目应用规则</div><div class="s">手动放进栅栏的项目保持原位</div></div></div><button id="applyRules">立即应用</button></div>
+      <div class="card"><div class="l"><span class="ic">&#xE8B7;</span><div><div class="t">桌面收件箱</div><div class="s" id="inboxReviewCount" aria-live="polite"></div></div></div><button id="inboxReviewMode">新文件先进收件箱</button></div>
+      <div class="card"><div class="l"><span class="ic">&#xE8AB;</span><div><div class="t">应用前预览整理结果</div><div class="s">手动放进栅栏的项目保持原位</div></div></div><button id="applyRules">预览整理</button></div>
+      <div id="rulesReviewPanel" class="card stack" hidden>
+        <div class="s" id="rulesReviewStatus" aria-live="polite"></div>
+        <div id="rulesReviewRows" style="max-block-size: 19rem; overflow: auto;"></div>
+        <div class="actions">
+          <button id="rulesReviewAll">全选</button>
+          <button id="rulesReviewNone">取消全选</button>
+          <button class="accent" id="rulesReviewApply" disabled>应用所选项目</button>
+          <button id="rulesReviewUndo" hidden>撤销本次整理</button>
+        </div>
+      </div>
+      <div class="card stack">
+        <div class="l"><span class="ic">&#xEA99;</span><div><div class="t">清理前检查</div><div class="s">仅检查最后修改和从 PecoFence 打开的时间，无法判断其他程序的访问。不会移动或删除文件。</div></div></div>
+        <div class="actions">
+          <select id="staleDesktopDays" aria-label="检查天数">
+            <option value="30">30 天</option><option value="60">60 天</option><option value="90">90 天</option>
+          </select>
+          <button id="staleDesktopScan">检查桌面文件</button>
+        </div>
+        <div class="s" id="staleDesktopStatus" aria-live="polite" hidden></div>
+        <div id="staleDesktopRows" style="max-block-size: 19rem; overflow: auto;"></div>
+      </div>
       <h3>快速添加</h3>
       <div class="card stack"><div class="l"><span class="ic">&#xE8F4;</span><div><div class="t">一键创建栅栏并添加规则</div><div class="s">“待清理”只归拢 30 天没用过的安装包和压缩包，不删除任何文件</div></div></div>
         <div class="chips" id="templates">
@@ -1076,6 +1148,17 @@
       <div class="group">
         <div class="card"><div class="l"><span class="ic">&#xE722;</span><div><div class="t">把当前布局存为快照</div><div class="s">记录所有栅栏的位置、大小和内容，随时恢复</div></div></div>
           <div class="actions"><input type="text" id="snapName" aria-label="快照名称（可选）" placeholder="快照名称（可选）"><button class="accent" id="snapSave">保存快照</button></div></div>
+      <div class="card stack" id="workspaceProfileCard" hidden>
+        <div class="l"><span class="ic">&#xE8A7;</span><div><div class="t">切换工作区布局</div><div class="s">从自己保存的布局中选择；不会移动磁盘上的文件。</div></div></div>
+        <div class="actions">
+          <select id="workspaceProfile" aria-label="已保存的工作区"></select>
+          <button id="workspaceSwitch">切换布局</button>
+        </div>
+        <div class="actions">
+          <select id="workspaceProfileMonitor" aria-label="所选显示器"></select>
+          <button id="workspaceRestoreMonitor">仅恢复所选显示器</button>
+        </div>
+      </div>
         <div class="rows" id="snapList"></div>
       </div>
       <h3 id="swapHeading">多显示器</h3>
@@ -1378,6 +1461,19 @@
   const ownThemeFile = () => { const name = state.settings.customTheme || ''; return name.startsWith(READY) ? '' : name; };
   function bindThemeStyle() {
     readyTiles();
+    const recommended = document.getElementById('applyQuietLayout');
+    recommended.disabled = !(state.readyThemes || []).some(theme => theme.name === 'quiet');
+    recommended.onclick = () => {
+      state.settings.customTheme = READY + 'quiet';
+      state.settings.titleAlign = document.documentElement.dir === 'rtl' ? 'right' : 'left';
+      state.settings.rollUp.compactRolled = true;
+      state.settings.rollUp.hideCountAndChevron = false;
+      state.settings.rollUp.titleOnHover = false;
+      bindAll();
+      bindThemeStyle();
+      bindCustomTheme();
+      commit('customTheme');
+    };
     const own = ownThemeFile();
     const value = own ? '' : state.settings.customTheme || state.settings.themeStyle || 'fluent';
     document.querySelectorAll('input[name=themeStyle]').forEach(radio => {
@@ -1403,7 +1499,7 @@
     if (host.dataset.ready !== key) {
       host.dataset.ready = key;
       host.querySelectorAll('.tile-ready').forEach(tile => tile.remove());
-      const names = { solid: t("纯色"), frosted: t("磨砂玻璃"), warm: t("暖色"), midnight: t("夜蓝") };
+      const names = { solid: t("纯色"), frosted: t("磨砂玻璃"), warm: t("暖色"), midnight: t("夜蓝"), quiet: t("宁静") };
       for (const { name, theme } of ready) {
         const tile = host.querySelector('.tile-fluent').cloneNode(true);
         tile.className = 'tile tile-ready ' + (theme.base === 'liquidGlass' ? 'tile-glass' : 'tile-fluent');
@@ -2779,6 +2875,46 @@
   const fenceOption = (f) => f.title + (f.smart ? t("（智能栅栏）") : f.kind === 'portal' ? t("（文件夹栅栏）") : f.kind === 'inbox' && f.title !== t("桌面") ? t("（桌面）") : '') + (f.host ? tf("（{0} 的标签页）", f.host) : '') + fenceDesktops(f);
   // A slider's live ticks resize the fence without the cell snap; its release snaps once.
   const setFence = (id, prop, value, live) => send({ type: 'setFence', id, prop, value, ...(live && { live }) });
+  let fenceAppearanceDraft;
+  const APPEARANCE_FIELDS = ['opacity', 'titleSize'];
+  function renderFenceAppearance(f) {
+    const baseline = { opacity: f.opacity || 'default', titleSize: f.titleSize || 'normal' };
+    // A host change or selecting another fence must not carry a stale draft across windows.
+    const key = JSON.stringify([f.id, f.host || '', baseline]);
+    if (fenceAppearanceDraft?.key !== key) fenceAppearanceDraft = { key, values: { ...baseline } };
+    const { values } = fenceAppearanceDraft;
+    const demo = document.getElementById('fencePreviewDemo');
+    const draw = () => {
+      const opacity = { transparent: 0, clear: 65, default: 100, solid: 100 }[values.opacity];
+      const size = { small: 13, normal: 15, large: 18, extraLarge: 22 }[values.titleSize];
+      demo.style.setProperty('--preview-density', opacity + '%');
+      demo.style.setProperty('--preview-heading', size + 'px');
+      demo.style.setProperty('--mini-panel', values.opacity === 'solid' ? 'var(--card)' : '');
+      demo.style.setProperty('--sample-accent', /^[0-9a-f]{6}$/i.test(f.tint || '') ? '#' + f.tint : '');
+      demo.querySelectorAll('.sample-name').forEach(name => { name.textContent = f.title; });
+      demo.querySelector('.sample-count').textContent = new Intl.NumberFormat(document.documentElement.lang).format(3);
+      document.getElementById('applyFenceAppearance').disabled = document.getElementById('discardFenceAppearance').disabled =
+        APPEARANCE_FIELDS.every(prop => baseline[prop] === values[prop]);
+    };
+    for (const [prop, id] of [['opacity', 'fenceOpacity'], ['titleSize', 'fenceTitleSize']]) {
+      const input = document.getElementById(id);
+      input.value = values[prop];
+      input.onchange = () => { values[prop] = input.value; draw(); };
+    }
+    document.getElementById('discardFenceAppearance').onclick = () => {
+      fenceAppearanceDraft = null;
+      renderFenceAppearance(f);
+    };
+    document.getElementById('applyFenceAppearance').onclick = () => {
+      const changes = APPEARANCE_FIELDS.filter(prop => baseline[prop] !== values[prop])
+        .map(prop => ({ id: f.id, prop, value: values[prop] }));
+      if (!changes.length) return;
+      fenceAppearanceDraft = null;
+      send({ type: 'setFences', what: 'appearance_preview', changes });
+      document.getElementById('applyFenceAppearance').disabled = document.getElementById('discardFenceAppearance').disabled = true;
+    };
+    draw();
+  }
   function ensureOption(sel, value, label) {
     sel.querySelector('[data-custom]')?.remove();
     if (value && ![...sel.options].some(o => o.value === value)) {
@@ -2804,6 +2940,15 @@
       drawnSoon();
     };
     const f = fenceById(fenceSel);
+    const lockable = fences.filter(fence => !fence.host && !fence.locked && !(fence.kind === 'inbox' && fence.desktopLayout && !fence.tabbed));
+    const lock = document.getElementById('lockFenceLayout');
+    document.getElementById('layoutLockCard').hidden = !fences.length;
+    lock.disabled = !lockable.length;
+    lock.onclick = () => {
+      if (!lockable.length) return;
+      lock.disabled = true;
+      send({ type: 'setFences', what: 'layout_lock', changes: lockable.map(({ id }) => ({ id, prop: 'locked', value: true })) });
+    };
     document.getElementById('fenceBadge').textContent = tf("{0} 个栅栏", fences.length);
     // No fence: nothing to pick, the card under the title says how to make one.
     sel.closest('.picker').hidden = !fences.length;
@@ -2813,7 +2958,7 @@
     const dot = document.getElementById('fenceDot');
     dot.hidden = !(f && f.tint);
     if (f && f.tint) dot.style.background = '#' + f.tint;
-    if (!f) return;
+    if (!f) { fenceAppearanceDraft = null; return; }
     document.getElementById('fenceHostNote').textContent = f.host
       ? tf("这是“{0}”中的一个标签页，外观、锁定和自动高度对整组标签页生效", f.host)
       : t("外观、锁定和自动高度对整组标签页生效");
@@ -2893,6 +3038,7 @@
       document.getElementById(card).hidden = deskLike || !applyTargets(f, props).length;
       document.getElementById(card + 'Btn').onclick = () => applyToAll(f, props);
     }
+    renderFenceAppearance(f);
     document.getElementById('fenceDock').onclick = () => { setFence(f.id, 'dockTop', null); toast(t("已停靠到屏幕顶部")); };
     // 在哪个虚拟桌面显示: once there is more than one desktop; 「桌面」 shows on every one.
     const desktops = state.virtualDesktops || [];
@@ -3436,7 +3582,111 @@
     document.getElementById('nrName').value = ''; document.getElementById('nrValue').value = '';
     panel.querySelectorAll('.cond:not(#nrCond)').forEach(b => b.remove());
   };
-  document.getElementById('applyRules').onclick = () => send({ type: 'action', name: 'applyRules' });
+  const rulesReviewPanel = document.getElementById('rulesReviewPanel');
+  const rulesReviewRows = document.getElementById('rulesReviewRows');
+  const rulesReviewStatus = document.getElementById('rulesReviewStatus');
+  const rulesReviewApply = document.getElementById('rulesReviewApply');
+  const rulesReviewUndo = document.getElementById('rulesReviewUndo');
+  const rulesReviewAll = document.getElementById('rulesReviewAll');
+  const rulesReviewNone = document.getElementById('rulesReviewNone');
+  let reviewedMoves = [];
+  let ruleUndoId = null;
+  function reviewCount(shown, total) {
+    return tf("显示 {0} 个，共 {1} 个", String(shown), String(total));
+  }
+  function reviewButtons() {
+    rulesReviewApply.disabled = !rulesReviewRows.querySelector('input:checked');
+    const empty = !rulesReviewRows.querySelector('input');
+    rulesReviewAll.disabled = empty;
+    rulesReviewNone.disabled = empty;
+  }
+  function setReviewChoices(checked) {
+    rulesReviewRows.querySelectorAll('input').forEach(box => { box.checked = checked; });
+    reviewButtons();
+  }
+  function renderRulesReview(m) {
+    rulesReviewPanel.hidden = false;
+    reviewedMoves = [];
+    rulesReviewRows.replaceChildren();
+    const frag = document.createDocumentFragment();
+    for (const row of m.rows) {
+      const label = document.createElement('label');
+      label.className = 'card l';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = true;
+      box.addEventListener('change', reviewButtons);
+      const detail = document.createElement('span');
+      detail.dir = 'auto';
+      detail.textContent = row.name;
+      if (row.path) detail.title = row.path;
+      const route = document.createElement('bdi');
+      route.className = 's';
+      route.textContent = tf("从 {0} 到 {1}", row.from, row.to);
+      label.append(box, detail, route);
+      reviewedMoves.push({ box, move: row.move });
+      frag.append(label);
+    }
+    rulesReviewRows.append(frag);
+    rulesReviewStatus.textContent = m.rows.length ? reviewCount(m.rows.length, m.total) : t("没有需要整理的项目，图标都已按规则放好。");
+    rulesReviewUndo.hidden = ruleUndoId == null;
+    reviewButtons();
+  }
+  function renderInboxReview() {
+    if (!state) return;
+    const mode = document.getElementById('inboxReviewMode');
+    mode.textContent = t(state.rules.keepUpdated ? "新文件先进收件箱" : "恢复自动归类");
+    document.getElementById('inboxReviewCount').textContent = tf("收件箱现有 {0} 个文件或文件夹", String(state.inboxReviewCount || 0));
+  }
+  document.getElementById('inboxReviewMode').onclick = () => {
+    if (!state) return;
+    state.rules.keepUpdated = !state.rules.keepUpdated;
+    send({ type: 'setRules', rules: state.rules });
+    renderInboxReview();
+    bindAll();
+  };
+  document.getElementById('applyRules').onclick = () => send({ type: 'action', name: 'previewRules' });
+  rulesReviewAll.onclick = () => setReviewChoices(true);
+  rulesReviewNone.onclick = () => setReviewChoices(false);
+  rulesReviewApply.onclick = () => {
+    const moves = reviewedMoves.filter(row => row.box.checked).map(row => row.move);
+    if (!moves.length) return;
+    reviewedMoves = [];
+    rulesReviewRows.replaceChildren();
+    reviewButtons();
+    send({ type: 'action', name: 'applyReviewedRules', moves });
+  };
+  rulesReviewUndo.onclick = () => {
+    if (ruleUndoId == null) return;
+    send({ type: 'action', name: 'undoReviewedRules', id: ruleUndoId });
+    ruleUndoId = null;
+    rulesReviewUndo.hidden = true;
+  };
+  document.getElementById('staleDesktopScan').onclick = () => {
+    send({ type: 'action', name: 'reviewStaleDesktop', days: Number(document.getElementById('staleDesktopDays').value) });
+  };
+  function renderStaleDesktop(m) {
+    const box = document.getElementById('staleDesktopRows');
+    box.replaceChildren();
+    const frag = document.createDocumentFragment();
+    for (const row of m.rows) {
+      const line = document.createElement('div');
+      line.className = 'card l';
+      const name = document.createElement('bdi');
+      name.textContent = row.name;
+      name.title = row.path || row.name;
+      const date = document.createElement('span');
+      date.className = 's';
+      date.textContent = tf("最后修改：{0}", row.modified) + ' · ' +
+        (row.lastOpened ? tf("从 PecoFence 打开：{0}", row.lastOpened) : t("没有从 PecoFence 打开的记录"));
+      line.append(name, date);
+      frag.append(line);
+    }
+    box.append(frag);
+    const status = document.getElementById('staleDesktopStatus');
+    status.hidden = false;
+    status.textContent = m.rows.length ? reviewCount(m.rows.length, m.total) : t("没有符合检查条件的文件。");
+  }
   document.getElementById('newScript').onclick = () => send({ type: 'action', name: 'newScript' });
   document.getElementById('scriptGuide').onclick = () => send({ type: 'action', name: 'scriptGuide' });
   document.querySelectorAll('#templates [data-template]').forEach(b => { b.onclick = () => send({ type: 'action', name: 'addTemplate', template: b.dataset.template }); });
@@ -3444,6 +3694,24 @@
   document.getElementById('cfgExport').onclick = () => send({ type: 'action', name: 'exportConfig' });
   document.getElementById('cfgImport').onclick = () => send({ type: 'action', name: 'importConfig' });
   document.getElementById('swapDo').onclick = () => { const a = document.getElementById('swapA').value, b = document.getElementById('swapB').value; if (a && b && a !== b) send({ type: 'action', name: 'swapMonitors', a, b }); else toast(t("请选择两个不同的显示器"), true); };
+  const workspaceProfile = document.getElementById('workspaceProfile');
+  const workspaceProfileMonitor = document.getElementById('workspaceProfileMonitor');
+  document.getElementById('workspaceSwitch').onclick = () => {
+    if (workspaceProfile.value) send({ type: 'action', name: 'restoreSnapshot', id: workspaceProfile.value });
+  };
+  document.getElementById('workspaceRestoreMonitor').onclick = () => {
+    if (workspaceProfile.value && workspaceProfileMonitor.value) {
+      send({ type: 'action', name: 'restoreWorkspaceMonitor', id: workspaceProfile.value, monitor: workspaceProfileMonitor.value });
+    }
+  };
+  function profileOptions(select, items, label) {
+    const current = select.value;
+    const html = items.map(m => '<option value="' + esc(m.id) + '">' + esc(label(m)) + '</option>').join('');
+    if (select.innerHTML !== html) {
+      select.innerHTML = html;
+      if (items.some(m => m.id === current)) select.value = current;
+    }
+  }
   function renderLayout() {
     const sl = document.getElementById('snapList');
     const focus = focusBookmark(sl), tops = rowTops(sl);
@@ -3464,6 +3732,11 @@
     restoreFocus(sl, focus);
     glideRows(sl, tops);
     const mons = state.monitors || [];
+    const profiles = snaps.filter(s => !s.auto).slice().reverse();
+    document.getElementById('workspaceProfileCard').hidden = !profiles.length;
+    profileOptions(workspaceProfile, profiles, m => m.name);
+    profileOptions(workspaceProfileMonitor, mons, m => m.label);
+    document.getElementById('workspaceRestoreMonitor').disabled = !mons.length;
     document.getElementById('swapHeading').style.display = mons.length >= 2 ? '' : 'none';
     document.getElementById('swapCard').style.display = mons.length >= 2 ? '' : 'none';
     const opts = mons.map(m => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('');
@@ -4321,7 +4594,7 @@
       document.getElementById('rateCard').hidden = !m.storeEdition;
       renderWorkspaceSummary(m.fences.length, m.itemCount);
       document.getElementById('cfgPath').textContent = m.configPath;
-      bindAll(); bindThemeStyle(); bindCustomTheme(); bindFont(); bindDesktopIcons(); bindRollExpand(); bindIconTint(); renderDependents(); renderFences(); renderRules(); renderLayout(); renderTools(); updateKind(); renderAppearance(); renderDesktopIconsStatus(); renderStartupNote(); renderWindowsDesktopHotkey();
+      bindAll(); bindThemeStyle(); bindCustomTheme(); bindFont(); bindDesktopIcons(); bindRollExpand(); bindIconTint(); renderDependents(); renderFences(); renderRules(); renderInboxReview(); renderLayout(); renderTools(); updateKind(); renderAppearance(); renderDesktopIconsStatus(); renderStartupNote(); renderWindowsDesktopHotkey();
       update = m.update; renderUpdate();
       drawnSoon();
     } else if (m.type === 'localPluginPreview') {
@@ -4331,10 +4604,20 @@
       // being typed).
       plPics.set(m.sha256, m.data ? 'data:image/png;base64,' + m.data : null);
       document.querySelectorAll(`#pluginList .pl-pic[data-picture="${CSS.escape(m.sha256)}"]`).forEach(plPicture);
+    } else if (m.type === 'rulesReview') {
+      renderRulesReview(m);
+    } else if (m.type === 'staleDesktopReview') {
+      renderStaleDesktop(m);
+    } else if (m.type === 'rulesReviewStale' || m.type === 'rulesReviewApplied') {
+      rulesReviewStatus.textContent = m.text;
+      if (m.type === 'rulesReviewApplied') ruleUndoId = m.undoId;
+      rulesReviewUndo.hidden = ruleUndoId == null;
     } else if (m.type === 'workspaceSummary') {
       if (!state) return;
       state.itemCount = m.itemCount;
+      state.inboxReviewCount = m.inboxReviewCount;
       renderWorkspaceSummary(m.fenceCount, m.itemCount);
+      renderInboxReview();
     } else if (m.type === 'showFence') showFence(m.id);
     else if (m.type === 'showPage') {
       showPage(m.page);

@@ -1,0 +1,33 @@
+{
+  "base": "fluent",
+  "accent": "#7EADFA",
+  "cornerRadius": 12,
+  "shadowOpacity": 0.24,
+  "shadowBlur": 10,
+  "shadowOffset": 4,
+  "dark": {
+    "glassLayerFill": "#20242DD6",
+    "glassRimTop": "#E0E9FA35",
+    "glassRimBottom": "#D1DAEB1A",
+    "tabActiveFill": "#9CBDF329",
+    "textPrimary": "#FAFBFF",
+    "textSecondary": "#DDE3ED",
+    "textTertiary": "#ACB7CA",
+    "controlStrong": "#B7C3D6",
+    "subtleHover": "#E8EFFF14",
+    "subtlePressed": "#E8EFFF0C"
+  },
+  "light": {
+    "accent": "#285B99",
+    "glassLayerFill": "#F4F6FAE2",
+    "glassRimTop": "#485D813C",
+    "glassRimBottom": "#485D8122",
+    "tabActiveFill": "#4369A818",
+    "textPrimary": "#182338",
+    "textSecondary": "#33445F",
+    "textTertiary": "#475772",
+    "controlStrong": "#496489",
+    "subtleHover": "#3B568212",
+    "subtlePressed": "#3B568209"
+  }
+}

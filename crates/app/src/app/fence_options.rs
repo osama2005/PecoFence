@@ -1106,7 +1106,8 @@ impl App {
     /// `{"type":"setFences","what":…,"changes":[{"id":…,"prop":…,"value":…}, …]}` from the
     /// page: 「应用到所有栅栏」 (`what` = `apply_to_all`) and its 撤销 (`apply_to_all_undo`) set
     /// options on many fences and send one new state. Only the options of the 外观 and 布局
-    /// groups are taken, and none about icons on a tool fence.
+    /// groups are taken, and none about icons on a tool fence. `layout_lock` only changes
+    /// the lock state of existing independent fence windows and does not replace layout undo.
     pub(super) fn on_set_fences(&mut self, v: &serde_json::Value) {
         const PROPS: &[&str] = &[
             "opacity",
@@ -1127,9 +1128,24 @@ impl App {
         ];
         let what = match v.get("what").and_then(|w| w.as_str()) {
             Some("apply_to_all_undo") => "apply_to_all_undo",
+            Some("layout_lock") => "layout_lock",
+            Some("appearance_preview") => "appearance_preview",
             _ => "apply_to_all",
         };
         let changes = v.get("changes").and_then(|c| c.as_array());
+        if what == "layout_lock" {
+            for c in changes.into_iter().flatten() {
+                let id = c.get("id").and_then(|v| v.as_str()).and_then(|v| uuid::Uuid::parse_str(v).ok());
+                if let (Some(id), Some(true)) = (id, c.get("value").and_then(|v| v.as_bool()))
+                    && c.get("prop").and_then(|v| v.as_str()) == Some("locked")
+                    && self.state.fence(id).is_some_and(|f| f.tab_host.is_none() && !f.locked)
+                {
+                    self.set_fence_locked(id, true);
+                }
+            }
+            self.push_settings_state();
+            return;
+        }
         // 撤销 gives each window back its place and height too: spacing, name lines and icon
         // size fit a fence's height to its icons, the cell snap can move it left. A window moved
         // or sized since the apply keeps where the user put it.
@@ -1165,7 +1181,13 @@ impl App {
                 .and_then(|i| uuid::Uuid::parse_str(i).ok());
             let prop = c.get("prop").and_then(|p| p.as_str());
             let value = c.get("value").cloned().unwrap_or(serde_json::Value::Null);
-            let (Some(fence), Some(prop)) = (fence, prop.filter(|p| PROPS.contains(p))) else {
+            let (Some(fence), Some(prop)) = (fence, prop.filter(|p| {
+                if what == "appearance_preview" {
+                    matches!(*p, "opacity" | "titleSize")
+                } else {
+                    PROPS.contains(p)
+                }
+            })) else {
                 skipped += 1;
                 continue;
             };

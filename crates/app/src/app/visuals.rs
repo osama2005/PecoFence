@@ -76,11 +76,12 @@ pub(super) fn load_custom_theme(
 
 /// The ready-made themes of 主题风格, in the order of [`READY_THEMES`]: Settings shows each as
 /// a card, and `customTheme` names one as `builtin:<name>`.
-const READY_THEME_FILES: [&str; 4] = [
+const READY_THEME_FILES: [&str; 5] = [
     include_str!("../../../../ui/themes/solid.json"),
     include_str!("../../../../ui/themes/frosted-glass.json"),
     include_str!("../../../../ui/themes/warm.json"),
     include_str!("../../../../ui/themes/midnight.json"),
+    include_str!("../../../../ui/themes/quiet.json"),
 ];
 
 /// The text of the ready-made theme `customTheme` names (`builtin:warm`).
@@ -2202,10 +2203,20 @@ mod ready_theme_tests {
             let theme = CustomTheme::parse(text).unwrap_or_else(|e| panic!("{name}: {e}"));
             assert_eq!(theme.fonts, Default::default(), "{name}");
         }
-        assert_eq!(ready_themes_json().as_array().unwrap().len(), 4);
+        assert_eq!(ready_themes_json().as_array().unwrap().len(), READY_THEMES.len());
         assert_eq!(ready_themes_json()[0]["theme"]["base"], "fluent");
         assert!(ready_theme("builtin:rounded").is_none());
         assert!(ready_theme("warm").is_none());
+    }
+
+    #[test]
+    fn quiet_theme_keeps_a_translucent_plate_and_readable_title() {
+        let quiet = CustomTheme::parse(ready_theme("builtin:quiet").unwrap()).unwrap();
+        for base in [Theme::light(), Theme::dark()] {
+            let applied = quiet.apply(base);
+            assert!(applied.glass_layer_fill.a > 0.70 && applied.glass_layer_fill.a < 0.97);
+            assert_eq!(applied.text_primary.a, 1.0);
+        }
     }
 
     /// 纯色 covers the wallpaper in both colour modes (feedback #234).
