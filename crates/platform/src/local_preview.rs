@@ -24,7 +24,7 @@ const FONT: u32 = 0x00f0_eeee;
 windows_core::link!("gdi32.dll" "system" fn StretchDIBits(
     hdc: HDC, x_dst: i32, y_dst: i32, dst_w: i32, dst_h: i32, x_src: i32, y_src: i32,
     src_w: i32, src_h: i32, bits: *const core::ffi::c_void,
-    info: *const BITMAPINFO, usage: u32, operation: u32,
+    info: *const BITMAPINFO, usage: u32, operation: u32
 ) -> i32);
 
 struct Active {
@@ -174,6 +174,14 @@ pub fn toggle(owner: HWND, path: &Path) -> bool {
     let _ = window::claim_foreground(hwnd);
     refresh(hwnd);
     true
+}
+
+/// Close the visible preview without restoring focus, e.g. when entering Presentation mode.
+/// Outstanding background work cannot open another window; its unread result is discarded.
+pub fn dismiss() {
+    if let Ok(previous) = ACTIVE.try_with(|a| a.borrow_mut().take()) {
+        drop(previous);
+    }
 }
 
 fn popup_bounds(owner: HWND) -> (i32, i32, i32, i32) {
@@ -348,6 +356,7 @@ mod tests {
         assert!(toggle(owner.hwnd(), &path));
         let popup = ACTIVE.with(|a| a.borrow().as_ref().unwrap().hwnd());
         let claimed = desktop::foreground_window() == popup;
+        println!("preview test owns foreground: {claimed}");
         window::send_message(popup, msg::WM_KEYDOWN, KEY_ESCAPE, 0);
         assert!(!desktop::is_window(popup));
         assert!(ACTIVE.with(|a| a.borrow().is_none()));
