@@ -22,6 +22,7 @@
     Windows.Storage.Streams.IInputStream
     Windows.Storage.Streams.DataReader
     Windows.Storage.Streams.IDataReaderFactory.CreateDataReader
+    Windows.Storage.Streams.IDataReaderStatics.FromBuffer
     Windows.Storage.Streams.IDataReader.LoadAsync
     Windows.Storage.Streams.IDataReader.ReadBytes
     Windows.Storage.Streams.DataReaderLoadOperation

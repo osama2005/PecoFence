@@ -44,6 +44,20 @@ impl DataReader {
             .and_then(|| windows_core::imp::Type::from_abi(result__))
         })
     }
+    pub(crate) fn FromBuffer<P0>(buffer: P0) -> windows_core::Result<Self>
+    where
+        P0: windows_core::Param<IBuffer>,
+    {
+        Self::IDataReaderStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).FromBuffer)(
+                windows_core::Interface::as_raw(this),
+                buffer.param().abi(),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::Type::from_abi(result__))
+        })
+    }
     fn IDataReaderFactory<R, F: FnOnce(&IDataReaderFactory) -> windows_core::Result<R>>(
         callback: F,
     ) -> windows_core::Result<R> {
@@ -301,6 +315,26 @@ impl windows_core::RuntimeType for IDataReaderFactory {
 pub struct IDataReaderFactory_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
     pub CreateDataReader: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_interface!(
+    IDataReaderStatics,
+    IDataReaderStatics_Vtbl,
+    0x11fcbfc8_f93a_471b_b121_f379e349313c
+);
+impl windows_core::RuntimeType for IDataReaderStatics {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_interface::<Self>();
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Storage.Streams.IDataReaderStatics");
+}
+#[repr(C)]
+pub struct IDataReaderStatics_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub FromBuffer: unsafe extern "system" fn(
         *mut core::ffi::c_void,
         *mut core::ffi::c_void,
         *mut *mut core::ffi::c_void,
