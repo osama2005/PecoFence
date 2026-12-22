@@ -1091,8 +1091,8 @@ impl DesktopAnchor {
 
     /// Whether quick hide (or 「临时显示 Windows 桌面」, `every`) keeps this fence hidden now.
     pub fn quick_hides(&self, hwnd: HWND, every: bool) -> bool {
-        self.quick.fences_hidden
-            && (every || !self.quick_hide_excluded.contains(&(hwnd.0 as isize)))
+        crate::app::presentation::active() || (self.quick.fences_hidden
+            && (every || !self.quick_hide_excluded.contains(&(hwnd.0 as isize))))
     }
 
     /// Puts `hwnd` above the other fences (clicked / newly created), keeping all of them just
@@ -2992,6 +2992,7 @@ impl DesktopAnchor {
 
     /// Quick hide's double-click on the empty desktop.
     pub fn toggle_fences_hidden(&mut self) {
+        if crate::app::presentation::active() { return; }
         if self.windows_desktop {
             // Showing the fences here would leave Windows' icons under them and the mode on.
             tracing::info!(
@@ -3005,6 +3006,7 @@ impl DesktopAnchor {
 
     /// `reason` (a fixed text) goes to the log.
     pub fn toggle_fences_hidden_by(&mut self, reason: &'static str) {
+        if crate::app::presentation::active() { return; }
         self.set_fences_hidden(!self.quick.fences_hidden, false, reason);
     }
 

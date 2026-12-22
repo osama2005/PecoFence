@@ -1255,5 +1255,12 @@
   "锁定所有栅栏": "Lock all panels",
   "应用宁静布局": "Apply Quiet layout",
   "启用宁静主题、标题对齐与紧凑折叠，不移动文件": "Use the Quiet theme, align titles, and make collapsed panels compact without moving files.",
-  "应用": "Apply"
+  "应用": "Apply",
+  "请先退出临时 Windows 桌面。": "Leave the temporary Windows desktop mode first.",
+  "退出演示模式": "End Presentation mode",
+  "进入演示模式": "Start Presentation mode",
+  "演示模式": "Presentation mode",
+  "暂时隐藏所有 PecoFence 栅栏，包括快速隐藏的例外；不隐藏 Windows 图标或保护屏幕共享。": "Temporarily hide all PecoFence panels, including Quick Hide exceptions. It does not hide Windows icons or protect screen sharing.",
+  "演示模式快捷键：{0}": "Presentation shortcut: {0}",
+  "也可以从通知区域菜单切换。": "You can also toggle it from the tray menu."
 }

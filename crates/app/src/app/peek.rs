@@ -285,6 +285,7 @@ impl App {
         self.drop_plugin_keys();
         self.hotkeys_paused = true;
         self.sync_fences_toggle_hotkey();
+        self.sync_presentation_hotkey();
         self.sync_double_ctrl();
     }
 
@@ -314,6 +315,7 @@ impl App {
         self.sync_windows_desktop_hotkey();
         self.sync_plugin_keys();
         self.sync_fences_toggle_hotkey();
+        self.sync_presentation_hotkey();
         if (self.peek_hotkey, self.windows_desktop_hotkey) != before {
             self.push_settings_state();
         }
@@ -393,6 +395,7 @@ impl App {
 
     /// Peek: fences float above everything (over a dimmer) until ended.
     pub(super) fn toggle_peek(&mut self) {
+        if super::presentation::active() { return; }
         if let Some(p) = self.peek.as_mut() {
             let now = Instant::now();
             if p.is_closing() {

@@ -1255,5 +1255,12 @@
   "锁定所有栅栏": "Blocca tutti i pannelli",
   "应用宁静布局": "Applica il layout Quiete",
   "启用宁静主题、标题对齐与紧凑折叠，不移动文件": "Attiva il tema Quiete, l’allineamento dei titoli e la modalità compatta senza spostare i file.",
-  "应用": "Applica"
+  "应用": "Applica",
+  "请先退出临时 Windows 桌面。": "Chiudi prima la modalità desktop temporaneo di Windows.",
+  "退出演示模式": "Esci dalla modalità presentazione",
+  "进入演示模式": "Avvia la modalità presentazione",
+  "演示模式": "Modalità presentazione",
+  "暂时隐藏所有 PecoFence 栅栏，包括快速隐藏的例外；不隐藏 Windows 图标或保护屏幕共享。": "Nasconde temporaneamente tutti i pannelli PecoFence, incluse le eccezioni alla modalità rapida. Non nasconde le icone di Windows né protegge la condivisione dello schermo.",
+  "演示模式快捷键：{0}": "Scorciatoia per la presentazione: {0}",
+  "也可以从通知区域菜单切换。": "Puoi attivarla o disattivarla anche dal menu dell’area di notifica."
 }

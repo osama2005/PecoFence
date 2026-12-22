@@ -101,6 +101,7 @@ impl FadeTrace {
 /// windows are left alone. Borrow-free around `ShowWindow`, which re-enters the handler with
 /// WM_SHOWWINDOW.
 pub(super) fn show_with_fade(view: &ViewCell, hwnd: HWND, entrance: bool) {
+    if crate::app::presentation::active() { return; }
     let visible = desktop::is_visible(hwnd);
     let animate = {
         let mut guard = view.borrow_mut();

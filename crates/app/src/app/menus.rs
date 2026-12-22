@@ -33,6 +33,7 @@ const CMD_NEW_SMART: u32 = 30;
 const CMD_UPDATE: u32 = 31;
 /// 「恢复右键菜单里的 Windows 菜单项」, while they are off after three ends of the shell helper.
 const CMD_WINDOWS_MENU_ON: u32 = 32;
+const CMD_PRESENTATION: u32 = 33;
 const CMD_ITEM_OPEN: u32 = 100;
 const CMD_ITEM_LOCATION: u32 = 101;
 /// Canonical verb of Windows' 打开文件所在的位置 on a shortcut (its target's folder).
@@ -519,6 +520,7 @@ impl App {
         }
         // While 「临时显示 Windows 桌面」 is on, 「回到栅栏」 is the one way back: 「显示所有栅栏」
         // would do the same, and 「重新隐藏桌面图标」 would leave neither fences nor icons.
+        let presenting = super::presentation::active();
         let visibility = if hidden {
             pecofence_core::i18n::text("显示所有栅栏")
         } else {
@@ -529,20 +531,32 @@ impl App {
         } else {
             visibility.to_string()
         };
+        let presentation = if presenting {
+            pecofence_core::i18n::text("退出演示模式")
+        } else {
+            pecofence_core::i18n::text("进入演示模式")
+        };
+        let presentation = if self.presentation_hotkey {
+            format!("{presentation}\t{}", super::presentation::SHORTCUT)
+        } else {
+            presentation.to_string()
+        };
         menu.item(
             CMD_TOGGLE_FENCES,
             &visibility,
             false,
-            self.windows_desktop,
+            self.windows_desktop || presenting,
         )
         .icon(if hidden { glyph::VIEW } else { glyph::hide() })
         .item(
             CMD_WINDOWS_DESKTOP,
             &self.windows_desktop_menu_text(),
             false,
-            false,
+            presenting,
         )
         .icon(glyph::MONITOR)
+        .item(CMD_PRESENTATION, &presentation, presenting, self.windows_desktop)
+        .icon(glyph::hide())
         // Three groups: what shows, what is made new, what acts on all fences.
         .separator()
         .item(
@@ -658,6 +672,7 @@ impl App {
         let cmd = self.track_menu("tray", || menu.show(owner, x, y));
         match cmd {
             CMD_TOGGLE_FENCES => self.toggle_all_fences("tray menu"),
+            CMD_PRESENTATION => self.toggle_presentation(),
             CMD_WINDOWS_DESKTOP => self.set_windows_desktop(!self.windows_desktop, "tray menu"),
             CMD_PEEK => self.queue.push(Command::TogglePeek),
             CMD_NEW_FENCE => self.queue.push(Command::NewFence { x, y: y - 300 }),

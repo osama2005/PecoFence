@@ -123,7 +123,7 @@ pub(super) fn on_app_unminimize(h: &HandlerCtx, hwnd: HWND) -> Option<isize> {
         .unwrap_or(false);
     let minimized = desktop::is_iconic(hwnd);
     let visible = desktop::is_visible(hwnd);
-    let restored = minimized && visible && !on_purpose;
+    let restored = minimized && visible && !on_purpose && !crate::app::presentation::active();
     // The window in front says which program put the windows away (or what it left in front).
     let front = desktop::root_ancestor(desktop::foreground_window());
     tracing::info!(

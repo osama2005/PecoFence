@@ -89,6 +89,7 @@ mod motion;
 mod peek;
 mod plugins;
 mod portals;
+pub(crate) mod presentation;
 mod push;
 mod rating;
 mod recent;
@@ -345,6 +346,7 @@ const HOTKEY_WINDOWS_DESKTOP: i32 = 3;
 /// 4 is the dialog jump's Ctrl+G.
 const HOTKEY_DESKTOP_PASTE: i32 = 5;
 const HOTKEY_TOGGLE_FENCES: i32 = 6;
+const HOTKEY_PRESENTATION: i32 = 7;
 const TOGGLE_FENCES_SHORTCUT: &str = "Ctrl+Alt+Shift+F10";
 /// No registered hotkey: 「双击 Ctrl」 that came while a start waited for its reads, handed to
 /// the control window again when the fence windows are made (`App::start_keeps`).
@@ -982,6 +984,8 @@ pub struct App {
     /// Its shortcut as registered (None = none chosen, or taken).
     windows_desktop_hotkey: Option<Hotkey>,
     fences_toggle_hotkey: bool,
+    presentation_hotkey: bool,
+    presentation: Option<presentation::Presentation>,
     /// The chosen shortcut last found taken, so a lasting conflict is told once.
     windows_desktop_hotkey_taken: Option<Hotkey>,
     /// Items put on the clipboard with 剪切 (drawn dimmed) and the clipboard sequence number at
@@ -1835,6 +1839,18 @@ impl App {
                             {
                                 if app.fences_toggle_hotkey {
                                     app.toggle_all_fences("quick hide shortcut");
+                                }
+                            } else {
+                                menu_frames::hotkey_in_menu(wparam, lparam);
+                            }
+                            Some(0)
+                        }
+                        msg::WM_HOTKEY if wparam as i32 == HOTKEY_PRESENTATION => {
+                            if let Ok(mut guard) = cell.try_borrow_mut()
+                                && let Some(app) = guard.as_mut()
+                            {
+                                if app.presentation_hotkey {
+                                    app.toggle_presentation();
                                 }
                             } else {
                                 menu_frames::hotkey_in_menu(wparam, lparam);
@@ -3013,6 +3029,8 @@ impl App {
             vd_poll_only: false,
             windows_desktop_hotkey: None,
             fences_toggle_hotkey: false,
+            presentation_hotkey: false,
+            presentation: None,
             windows_desktop_hotkey_taken: None,
             desktop_unavailable: false,
             lnk_held: HashMap::new(),
@@ -3097,6 +3115,7 @@ impl App {
         app.sync_peek_hotkey();
         app.sync_windows_desktop_hotkey();
         app.sync_fences_toggle_hotkey();
+        app.sync_presentation_hotkey();
         app.sync_dialog_jump();
         app.sync_theme_watcher();
         // The titles and names the first fences show are laid out on a thread from here on,

@@ -489,6 +489,34 @@ impl FenceWindow {
         show_with_fade(&self.view, self.hwnd(), entrance);
     }
 
+    /// Settled visibility before Presentation, ignoring transient fade-out pixels.
+    /// A different virtual desktop is not a user visibility decision on this one.
+    pub(crate) fn visibility_before_presentation(&self) -> Option<bool> {
+        let state = self.view.borrow();
+        let v = state.as_ref()?;
+        if v.off_desktop || v.retired {
+            return None;
+        }
+        Some(match v.vis_fade {
+            Some(VisFade::Showing) => true,
+            Some(VisFade::Hiding { .. }) => false,
+            None => desktop::is_visible(self.hwnd()),
+        })
+    }
+
+    /// Hide immediately, not on the last frame of a fade. WM_SHOWWINDOW cancels the
+    /// visibility animation, updates browser/tool children and hides the shadow.
+    pub(crate) fn hide_for_presentation(&self) {
+        let shadow = self.view.borrow_mut().as_mut().map(|v| {
+            v.hide_tip();
+            v.shadow.hwnd()
+        });
+        if let Some(shadow) = shadow {
+            desktop::hide_window(shadow);
+        }
+        desktop::hide_window(self.hwnd());
+    }
+
     /// Ends a fade-in at once: the window (and its shadow) stand at full strength now. For a
     /// window the user already holds (a tab torn off by a drag).
     pub fn show_at_once(&self) {

@@ -927,6 +927,8 @@ impl App {
             "update": self.update_json(),
             "peekHotkey": self.peek_hotkey_json(),
             "windowsDesktopHotkey": self.windows_desktop_hotkey_json(),
+            "presentationActive": super::presentation::active(),
+            "presentationShortcut": self.presentation_hotkey.then_some(super::presentation::SHORTCUT),
             "everything": self.everything_json(),
             // The scripts of an imported configuration that start once 小工具 is turned on:
             // the switch's card lists them.
@@ -1310,6 +1312,7 @@ impl App {
                 }
             }
             Some("action") => match v.get("name").and_then(|n| n.as_str()) {
+                Some("togglePresentation") => self.toggle_presentation(),
                 Some("previewRules") => {
                     let entries = shell::enumerate_desktop();
                     let mut plan = self.state.plan_rules(&entries, false);
