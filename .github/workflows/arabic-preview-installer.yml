@@ -1,0 +1,94 @@
+name: Arabic preview EXE installer
+'on':
+  push:
+    branches: [arabic-preview-installer-qa]
+    paths: ['.github/workflows/arabic-preview-installer.yml']
+permissions: {}
+concurrency:
+  group: pecofence-arabic-preview-installer
+  cancel-in-progress: false
+jobs:
+  installer:
+    if: github.repository == 'osama2005/PecoFence'
+    runs-on: windows-2025
+    timeout-minutes: 18
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: e6a359f6ed8b4a147d5847bb757e22bae93d2da6
+          persist-credentials: false
+      - name: Verify and stage the exact published portable payload
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -ne 'e6a359f6ed8b4a147d5847bb757e22bae93d2da6') { throw 'Wrong source' }
+          $url = 'https://github.com/osama2005/PecoFence/releases/download/arabic-preview-0.5.6-win-x64/pecofence-v0.5.6-x64-arabic-preview-portable.zip'
+          $zip = Join-Path $env:RUNNER_TEMP 'verified-preview.zip'
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ine 'f23b338081480698b14deb1f9e290072598c1af5567e47fdf9cf44f6165a2f77') { throw 'Portable SHA-256 mismatch' }
+          $expanded = Join-Path $env:RUNNER_TEMP 'verified-preview'
+          Expand-Archive -LiteralPath $zip -DestinationPath $expanded
+          $src = @(Get-ChildItem $expanded -Recurse -File -Filter 'pecofence.exe')
+          if ($src.Count -ne 1) { throw 'Unexpected portable layout' }
+          $src = $src[0].Directory.FullName
+          $stage = New-Item -ItemType Directory -Force target/package/release
+          foreach ($name in @('pecofence.exe','pecofence-cli.exe','pecofence-shell.exe','pecofence-watchdog.exe')) {
+            Copy-Item -LiteralPath (Join-Path $src $name) -Destination $stage.FullName
+          }
+          $fromZip = (Get-FileHash (Join-Path $src 'WebView2Loader.dll')).Hash
+          $fromRepo = (Get-FileHash 'third_party/webview2/WebView2Loader.x64.dll').Hash
+          if ($fromZip -ne $fromRepo) { throw 'WebView2 loader differs' }
+      - name: Install the repository-pinned and checksum-verified Inno compiler
+        shell: pwsh
+        run: ./scripts/setup-inno-ci.ps1
+      - name: Package identical binaries without recompiling
+        shell: pwsh
+        run: ./scripts/make-windows.ps1 -SkipBuild -Format All -Repository osama2005/PecoFence
+      - name: Test Windows installation, upgrade, and uninstall
+        shell: pwsh
+        run: |
+          python scripts/test-windows-packaging.py --repository osama2005/PecoFence
+          if ($LASTEXITCODE -ne 0) { throw 'Installer integration tests failed' }
+          $asset = 'pecofence-v0.5.6-x64-arabic-preview-setup.exe'
+          New-Item -ItemType Directory -Force verified | Out-Null
+          Copy-Item -LiteralPath 'dist/pecofence-v0.5.6-x64-setup.exe' -Destination "verified/$asset"
+          $hash = (Get-FileHash "verified/$asset").Hash.ToLowerInvariant()
+          Set-Content -LiteralPath "verified/$asset.sha256" -Encoding ascii -Value "$hash  $asset"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-arabic-preview-setup
+          path: verified/
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    if: github.repository == 'osama2005/PecoFence'
+    needs: installer
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verified-arabic-preview-setup
+          path: verified
+      - name: Attach only the verified installer to the existing preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: osama2005/PecoFence
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=arabic-preview-0.5.6-win-x64
+          test "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = e6a359f6ed8b4a147d5847bb757e22bae93d2da6
+          release="repos/$GH_REPO/releases/tags/$tag"
+          test "$(gh api "$release" --jq '.prerelease and (.draft | not)')" = true
+          zip=pecofence-v0.5.6-x64-arabic-preview-portable.zip
+          test "$(gh api "$release" --jq ".assets[]|select(.name==\"$zip\")|.digest")" = sha256:f23b338081480698b14deb1f9e290072598c1af5567e47fdf9cf44f6165a2f77
+          cd verified
+          asset=pecofence-v0.5.6-x64-arabic-preview-setup.exe
+          tr -d '\r' < "$asset.sha256" | sha256sum -c -
+          expected="$(sha256sum "$asset" | cut -d ' ' -f 1)"
+          gh release upload "$tag" "$asset" "$asset.sha256"
+          test "$(gh api "$release" --jq ".assets[]|select(.name==\"$asset\")|.digest")" = "sha256:$expected"
