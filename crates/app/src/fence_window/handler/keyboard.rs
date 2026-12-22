@@ -400,7 +400,7 @@ pub(super) fn on_keydown(
 
 // Type-to-select: printable characters accumulate into a prefix (control
 // codes — Ctrl+letter, Enter, Esc, Backspace, Tab — were handled as keys).
-pub(super) fn on_char(h: &HandlerCtx, _hwnd: HWND, wparam: usize, lparam: isize) -> Option<isize> {
+pub(super) fn on_char(h: &HandlerCtx, hwnd: HWND, wparam: usize, lparam: isize) -> Option<isize> {
     let HandlerCtx { view, .. } = h;
     let code = wparam as u32;
     if code < 0x20 || code == 0x7F {
@@ -417,9 +417,8 @@ pub(super) fn on_char(h: &HandlerCtx, _hwnd: HWND, wparam: usize, lparam: isize)
     let Some(v) = guard.as_mut() else {
         return Some(0);
     };
-    // Space outside a prefix opens or closes the preview of the focused item in Seer or
-    // QuickLook, whichever runs (Seer when both do), as on the desktop and in Explorer (nothing
-    // without them); a held Space does not repeat it.
+    // Space outside a prefix opens the native preview for a selected local picture or PDF.
+    // It never launches the file. Unsupported files still open normally with Enter.
     if ch == ' ' && !v.typing_ahead() && !window::key_down(msg::VK_SHIFT) {
         // On an item that has the keyboard focus but is not selected (Ctrl+arrows went there):
         // Space selects it too, as in Explorer and on the desktop.
@@ -428,11 +427,15 @@ pub(super) fn on_char(h: &HandlerCtx, _hwnd: HWND, wparam: usize, lparam: isize)
             let _ = v.redraw_content();
             return Some(0);
         }
-        if lparam & (1 << 30) == 0
-            && let Some(path) = v.preview_path()
-            && !seer::toggle(path)
-        {
-            quicklook::toggle(path);
+        let path = if lparam & (1 << 30) == 0 && !v.roll_target() {
+            v.preview_path().map(std::path::Path::to_path_buf)
+        } else {
+            None
+        };
+        // Showing an owned window can synchronously move focus away from this fence.
+        drop(guard);
+        if let Some(path) = path {
+            pecofence_platform::local_preview::toggle(hwnd, &path);
         }
         return Some(0);
     }

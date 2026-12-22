@@ -1,0 +1,34 @@
+name: Verify native local Space preview
+on:
+  push:
+    branches: [peconext-native-preview]
+    paths-ignore: ['.github/workflows/peco-native-preview-bindings.yml']
+permissions:
+  contents: read
+concurrency:
+  group: peco-native-preview-ci
+  cancel-in-progress: true
+jobs:
+  checks:
+    if: github.repository == 'osama2005/PecoFence'
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Pin MSVC Rust
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.95.0-x86_64-pc-windows-msvc --profile minimal
+          if ($LASTEXITCODE -ne 0) { throw 'Rust toolchain setup failed' }
+      - name: Verify Windows WIC, WinRT PDF and native popup keyboard handling
+        shell: pwsh
+        run: |
+          cargo +1.95.0 test --locked -p pecofence-platform preview -- --nocapture
+          if ($LASTEXITCODE -ne 0) { throw 'Native preview tests failed' }
+      - name: Compile PecoFence app with the exact Space integration
+        shell: pwsh
+        run: |
+          cargo +1.95.0 check --locked -p pecofence
+          if ($LASTEXITCODE -ne 0) { throw 'App compilation failed' }

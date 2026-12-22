@@ -57,6 +57,10 @@ mod capture_bindings;
     unused_imports
 )]
 mod media_bindings;
+#[allow(non_snake_case, non_upper_case_globals, non_camel_case_types, dead_code, unused_imports)]
+mod preview_pdf_bindings;
+mod preview_pixels;
+pub mod local_preview;
 
 pub mod autostart;
 pub mod busy;
