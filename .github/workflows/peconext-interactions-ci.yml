@@ -1,0 +1,24 @@
+name: PecoFence interaction checks
+on:
+  push:
+    branches: [peconext-interactions]
+permissions:
+  contents: read
+concurrency:
+  group: peconext-interactions-ci
+  cancel-in-progress: true
+jobs:
+  checks:
+    if: github.repository == 'osama2005/PecoFence'
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          rustup toolchain install 1.95.0-x86_64-pc-windows-msvc --profile minimal
+          if ($LASTEXITCODE -ne 0) { throw 'Rust setup failed' }
+          cargo +1.95.0 test --locked -p pecofence-core matcher::tests
+          if ($LASTEXITCODE -ne 0) { throw 'Local search or highlight tests failed' }
