@@ -60,6 +60,8 @@ const CMD_ITEM_FREE_PLACEMENT: u32 = 118;
 const CMD_ITEM_EXT_RULE: u32 = 110;
 const CMD_FENCE_OPEN_FOLDER: u32 = 332;
 const CMD_ITEM_MOVE_BASE: u32 = 200;
+const CMD_ITEM_SHORTCUT_BASE: u32 = 3000;
+const MAX_SHORTCUT_TARGETS: usize = 1000;
 
 /// Windows' part of an icon menu or of Peek's, built by the shell helper: its name there, the
 /// verbs whose rows are PecoFence's own business (the command each chooses; 0: the row stays
@@ -320,7 +322,9 @@ const CMD_TAB_ATTACH_BASE: u32 = 2000;
 // The open-ended BASE ranges must not swallow neighbouring fixed ids (a 400 base once
 // captured the title-colour / spacing items and merged the fence into a random host).
 const _: () = assert!(
-    CMD_TAB_ATTACH_BASE > CMD_COL_RESET_WIDTHS && CMD_TAB_ATTACH_BASE + 1000 <= CMD_SHELL_FIRST
+    CMD_TAB_ATTACH_BASE > CMD_COL_RESET_WIDTHS
+        && CMD_TAB_ATTACH_BASE + 1000 <= CMD_ITEM_SHORTCUT_BASE
+        && CMD_ITEM_SHORTCUT_BASE + MAX_SHORTCUT_TARGETS as u32 <= CMD_SHELL_FIRST
 );
 const _: () = assert!(
     CMD_FENCE_SCRIPT_INTERVAL_BASE + 10 < CMD_FENCE_PLUGIN_SETTINGS
@@ -696,7 +700,7 @@ impl App {
         let started = Instant::now();
         self.begin_menu_frames();
         let asked = if keys { Asked::Keys } else { Asked::Pointer };
-        let Some((menu, part, paths)) =
+        let Some((menu, part, paths, shortcut_targets)) =
             self.build_item_menu(fence, &items, lead, Some((x, y)), asked)
         else {
             // The person did something else before the menu was built: no menu.
@@ -827,6 +831,22 @@ impl App {
                     self.move_items(&items, target);
                 }
             }
+            c if (CMD_ITEM_SHORTCUT_BASE..CMD_ITEM_SHORTCUT_BASE + shortcut_targets.len() as u32)
+                .contains(&c) =>
+            {
+                let target = shortcut_targets[(c - CMD_ITEM_SHORTCUT_BASE) as usize];
+                if target != fence && self.state.fence(target).is_some_and(|f| f.holds_items())
+                    && let Some(paths) = self.shortcut_files(&items)
+                {
+                    // Use the same checked Link route and Ctrl+Z support as an Alt-drop.
+                    self.queue.push(Command::ExternalDrop {
+                        paths,
+                        to: target,
+                        mode: crate::commands::TransferMode::Link,
+                        place: None,
+                    });
+                }
+            }
             _ => {}
         }
     }
@@ -937,6 +957,25 @@ impl App {
         menu.map_or_else(Vec::new, |(menu, ..)| menu.labels())
     }
 
+    /// Offer real files, not namespace objects, folders or chained shortcuts. If a mixed
+    /// selection contains an unsupported item, do not silently link only part of it.
+    fn shortcut_files(&self, items: &[ItemId]) -> Option<Vec<PathBuf>> {
+        if items.is_empty() {
+            return None;
+        }
+        items.iter().map(|id| {
+            let item = self.state.item(*id)?;
+            let path = PathBuf::from(item.path()?);
+            let is_link = path.extension().is_some_and(|ext| {
+                ext.eq_ignore_ascii_case("lnk")
+                    || ext.eq_ignore_ascii_case("url")
+                    || ext.eq_ignore_ascii_case("website")
+            });
+            (!item.is_folder && !item.is_namespace() && path.is_absolute() && !is_link)
+                .then_some(path)
+        }).collect()
+    }
+
     /// The item context menu: our commands, then Explorer's own menu for the same files.
     /// `lead` is the item under the pointer (or with the keyboard focus) when several are
     /// selected: Windows builds its part for the first file it is given, as Explorer builds it
@@ -950,7 +989,7 @@ impl App {
         lead: Option<ItemId>,
         at: Option<(i32, i32)>,
         asked: Asked,
-    ) -> Option<(PopupMenu, Option<ShellPart>, Vec<PathBuf>)> {
+    ) -> Option<(PopupMenu, Option<ShellPart>, Vec<PathBuf>, Vec<FenceId>)> {
         let started = Instant::now();
         let menu = PopupMenu::new();
         // Namespace items (Recycle Bin, ...) have no file: rename and "open location" are off.
@@ -1102,6 +1141,25 @@ impl App {
                 false,
             )
             .icon(glyph::FOLDER);
+        }
+
+        let mut shortcut_targets = Vec::new();
+        if self.shortcut_files(items).is_some() {
+            let shortcut_menu = PopupMenu::new();
+            for target in self.state.fences().iter().filter(|f| {
+                f.id != fence && f.holds_items()
+            }).take(MAX_SHORTCUT_TARGETS) {
+                shortcut_menu.item(
+                    CMD_ITEM_SHORTCUT_BASE + shortcut_targets.len() as u32,
+                    &menu_label(&self.state.display_title(target)),
+                    false,
+                    false,
+                );
+                shortcut_targets.push(target.id);
+            }
+            if !shortcut_targets.is_empty() {
+                menu.submenu(pecofence_core::i18n::text("在另一栅栏中创建快捷方式"), shortcut_menu);
+            }
         }
         // A smart fence's results are files where they are: they have no fence to move to,
         // and 移出 would move the real file to the desktop (open, rename, delete, properties
@@ -1265,7 +1323,7 @@ impl App {
                 );
             }
         }
-        Some((menu, part, paths))
+        Some((menu, part, paths, shortcut_targets))
     }
 
     /// Fence background / title menu. Frequent actions only; per-fence properties (appearance,
