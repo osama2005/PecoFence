@@ -1,0 +1,31 @@
+name: Retire Arabic 0.5.6 preview release
+on:
+  push:
+    branches: [retire-arabic-preview-056]
+    paths: ['.github/workflows/retire-arabic-preview-056.yml']
+permissions:
+  contents: write
+jobs:
+  retire:
+    if: github.repository == 'osama2005/PecoFence'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: osama2005/PecoFence
+    steps:
+      - name: Remove the exact preview and preserve the stable release
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=repos/osama2005/PecoFence/releases
+          stable() {
+            gh api "$base/tags/arabic-stable-0.5.6" | jq -e '
+              .draft == false and .prerelease == false and
+              (.assets | any(.name == "pecofence-v0.5.6-x64-arabic-setup.exe" and .digest == "sha256:f44983231b1a2cc4adfc4f13f3fc324285270f4d1cc04d4dba35c12f319b7828")) and
+              (.assets | any(.name == "pecofence-v0.5.6-x64-arabic-portable.zip" and .digest == "sha256:d8f49f07da01d5d3a810808269c5f072495138b6c7e51196b96e560b557d4597"))'
+          }
+          stable
+          target=$(gh api "$base/tags/arabic-preview-0.5.6-win-x64" | jq -er 'select(.tag_name == "arabic-preview-0.5.6-win-x64" and .draft == false and .prerelease == true) | .id')
+          gh api -X DELETE "$base/$target"
+          gh api "$base" | jq -e 'all(.[]; .tag_name != "arabic-preview-0.5.6-win-x64")'
+          stable
