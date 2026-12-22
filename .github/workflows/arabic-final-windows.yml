@@ -25,7 +25,7 @@ jobs:
       - name: Pin the reviewed Arabic final source
         shell: pwsh
         env:
-          REVIEWED_SOURCE: 'a8a6fd7930e8b0bb6b161e118d1f5e9ccbfde402'
+          REVIEWED_SOURCE: 'e3086f83ea5e4f37393f74439099c62f1e94f384'
         run: |
           $actual = git rev-parse HEAD^
           if ($LASTEXITCODE -ne 0 -or $actual -cne $env:REVIEWED_SOURCE) { throw 'Unexpected preview source' }
@@ -63,7 +63,7 @@ jobs:
       - name: Exercise install, upgrade and uninstall in Arabic
         shell: pwsh
         run: |
-          python scripts/test-windows-packaging.py --repository osama2005/PecoFence --language ar
+          python scripts/test-windows-packaging.py --repository osama2005/PecoFence --language ar --fork-destination-guard
           if ($LASTEXITCODE -ne 0) { throw 'Arabic installer integration tests failed' }
       - name: Verify actual installed-mode isolation from stock PecoFence
         shell: pwsh
