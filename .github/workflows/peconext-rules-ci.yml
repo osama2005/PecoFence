@@ -1,0 +1,33 @@
+name: Test rule review and monitor workspace restore
+on:
+  push:
+    branches: [peconext-rules-ci]
+    paths: ['.github/workflows/peconext-rules-ci.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: github.repository == 'osama2005/PecoFence'
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          $tested = git rev-parse HEAD^
+          if ($LASTEXITCODE -ne 0 -or $tested -cne '86646f8773e4e117e0b65d9d2dba460f8703aaaf') { throw 'Unreviewed source' }
+          python scripts/check-locales.py
+          if ($LASTEXITCODE -ne 0) { throw 'Locale catalogs failed' }
+          node scripts/test-arabic-catalog.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Arabic localization failed' }
+      - shell: pwsh
+        run: |
+          rustup toolchain install 1.95.0-x86_64-pc-windows-msvc --profile minimal
+          if ($LASTEXITCODE -ne 0) { throw 'Rust setup failed' }
+          cargo +1.95.0-x86_64-pc-windows-msvc test --locked -p pecofence reviewed_rules_ignore_unchecked_files_and_fail_atomically_on_changed_targets
+          if ($LASTEXITCODE -ne 0) { throw 'Reviewed sorting test failed' }
+          cargo +1.95.0-x86_64-pc-windows-msvc test --locked -p pecofence workspace_monitor_restore_changes_geometry_not_membership_or_other_displays
+          if ($LASTEXITCODE -ne 0) { throw 'Per-monitor restore test failed' }
