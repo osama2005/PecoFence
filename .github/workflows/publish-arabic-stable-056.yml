@@ -1,0 +1,66 @@
+name: Publish verified Arabic Windows 0.5.6
+on:
+  push:
+    branches: [publish-arabic-stable-056]
+    paths: ['.github/workflows/publish-arabic-stable-056.yml']
+permissions:
+  actions: read
+  contents: write
+concurrency: publish-arabic-stable-056
+jobs:
+  publish:
+    if: github.repository == 'osama2005/PecoFence'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: osama2005/PecoFence
+      TAG: arabic-stable-0.5.6
+      SOURCE: e3086f83ea5e4f37393f74439099c62f1e94f384
+      SETUP_HASH: f44983231b1a2cc4adfc4f13f3fc324285270f4d1cc04d4dba35c12f319b7828
+      ZIP_HASH: d8f49f07da01d5d3a810808269c5f072495138b6c7e51196b96e560b557d4597
+    steps:
+      - name: Verify approved Windows run and exact matching assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/$GH_REPO/actions/runs/51000068618 | jq -e '.conclusion == "success" and .head_sha == "3f47b16810cb46d8e86e22ab3e14d0cdfd759dce"'
+          gh api repos/$GH_REPO/actions/artifacts/17523117105 | jq -e '.workflow_run.id == 51000068618 and .expired == false and .digest == "sha256:b0bc7d2545cc487b3262d3414061f289b2f68856c47b7ae807792dba676a933c"'
+          gh run download 51000068618 --name PecoFence-Arabic-Final-Windows-x64-candidate --dir dist
+          cd dist
+          test "$(find . -type f | wc -l)" -eq 4
+          printf '%s  %s\n' "$SETUP_HASH" pecofence-v0.5.6-x64-arabic-setup.exe "$ZIP_HASH" pecofence-v0.5.6-x64-arabic-portable.zip | sha256sum -c -
+          for f in *.sha256; do tr -d '\r' < "$f" | sha256sum -c -; done
+      - name: Publish the installer and portable ZIP together
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > release.md <<'NOTES'
+          الإصدار العربي النهائي من **PecoFence 0.5.6** على هذا الفورك، لنظام **Windows 11 x64**.
+          
+          ## التنزيل
+          - **Setup EXE:** لتثبيت البرنامج. اختر العربية عند تشغيل المُثبّت.
+          - **Portable ZIP:** فكّ الضغط كاملًا في مجلد جديد، ثم شغّل `pecofence.exe --portable` من ذلك المجلد. لا تنقل ملف EXE وحده.
+          - ملفات `.sha256` اختيارية للتحقق من سلامة التنزيل.
+          
+          ## قبل التشغيل
+          - لا تشغّل نسختين من PecoFence معًا. أغلق النسخة الأخرى من أيقونتها قرب الساعة.
+          - إعدادات النسخة العربية منفصلة عن الأصل. لنقل إعداداتك، صدّر نسخة احتياطية من النسخة السابقة واستوردها من «التخطيط والنسخ الاحتياطية».
+          - هذه النسخة لا تجلب تحديثات المشروع الأصلي تلقائيًا؛ صفحة التنزيل في «حول التطبيق» تفتح إصدارات هذا الفورك.
+          - الملفات غير موقّعة رقميًا. نصوص Windows وبعض الإضافات الخارجية قد تبقى بلغتها الأصلية.
+          
+          نجح فحص تشغيل التطبيق والتثبيت والترقية والإزالة على ويندوز. [نتيجة الاختبارات](https://github.com/osama2005/PecoFence/actions/runs/51000068618)
+          
+          المشروع الأصلي: [Dayuan Jiang / PecoFence](https://github.com/DayuanJiang/PecoFence).
+          NOTES
+          gh release create "$TAG" dist/* --target "$SOURCE" --draft --title "PecoFence 0.5.6 | الإصدار العربي لويندوز x64" --notes-file release.md
+          verify_assets() {
+            gh release view "$TAG" --json assets | jq -e --arg setup "$SETUP_HASH" --arg zip "$ZIP_HASH" '
+              (.assets | length == 4) and
+              (.assets | any(.name == "pecofence-v0.5.6-x64-arabic-setup.exe" and .digest == ("sha256:" + $setup))) and
+              (.assets | any(.name == "pecofence-v0.5.6-x64-arabic-portable.zip" and .digest == ("sha256:" + $zip)))'
+          }
+          verify_assets
+          gh release edit "$TAG" --draft=false --latest
+          test "$(gh api repos/$GH_REPO/git/ref/tags/$TAG --jq .object.sha)" = "$SOURCE"
+          gh release view "$TAG" --json isDraft,isPrerelease,url | jq -e '.isDraft == false and .isPrerelease == false'
+          verify_assets
