@@ -104,7 +104,7 @@ Filename: "{app}\pecofence.exe"; Flags: nowait; Check: RestartAfterUpdate
 
 [CustomMessages]
 ar.AlreadyInstalled=PecoFence مثبَّت بالفعل في %1. لتثبيته في مجلد آخر، أزِل التثبيت الحالي أولًا.
-ar.InvalidDestination=يحتوي هذا المجلد على ملفات أخرى. اختر مجلدًا فارغًا أو المجلد الذي يحتوي بالفعل على PecoFence.
+ar.InvalidDestination=اختر مجلدًا فارغًا للتثبيت لأول مرة. لا يمكن التحديث داخل المجلد الحالي إلا إذا كان خاصًا بهذه النسخة العربية.
 ar.NewerVersion=يوجد إصدار أحدث من PecoFence. أزِل تثبيته أولًا لتثبيت هذا الإصدار الأقدم. ستبقى إعداداتك ولوحاتك محفوظة.
 ar.SendUsageStats=إرسال إحصاءات الاستخدام للمساعدة في تحسين PecoFence
 en.AlreadyInstalled=PecoFence is already installed in %1. To install it in another folder, uninstall it first.
@@ -118,17 +118,17 @@ es.AlreadyInstalled=PecoFence ya está instalado en %1. Para instalarlo en otra 
 pt_BR.AlreadyInstalled=O PecoFence já está instalado em %1. Para instalá-lo em outra pasta, desinstale-o primeiro.
 ru.AlreadyInstalled=PecoFence уже установлен в %1. Чтобы установить его в другую папку, сначала удалите его.
 it.AlreadyInstalled=PecoFence è già installato in %1. Per installarlo in un’altra cartella, disinstallalo prima.
-en.InvalidDestination=This folder already contains other files. Choose an empty folder, or the folder that already contains PecoFence.
-zh_CN.InvalidDestination=这个文件夹里已经有别的文件了。请选一个空文件夹，或者原来放 PecoFence 的文件夹。
-zh_TW.InvalidDestination=這個資料夾裡已經有其他檔案。請選一個空資料夾，或原本放 PecoFence 的資料夾。
-ja.InvalidDestination=このフォルダーには別のファイルがあります。空のフォルダーか、PecoFence が入っているフォルダーを選んでください。
-ko.InvalidDestination=이 폴더에는 이미 다른 파일이 있습니다. 빈 폴더나 PecoFence가 들어 있는 폴더를 선택하세요.
-de.InvalidDestination=Dieser Ordner enthält bereits andere Dateien. Wähle einen leeren Ordner oder den Ordner, in dem PecoFence schon liegt.
-fr.InvalidDestination=Ce dossier contient déjà d'autres fichiers. Choisissez un dossier vide ou celui qui contient déjà PecoFence.
-es.InvalidDestination=Esta carpeta ya tiene otros archivos. Elige una carpeta vacía o la que ya contiene PecoFence.
-pt_BR.InvalidDestination=Esta pasta já tem outros arquivos. Escolha uma pasta vazia ou a que já contém o PecoFence.
-ru.InvalidDestination=В этой папке уже есть другие файлы. Выберите пустую папку или ту, где уже лежит PecoFence.
-it.InvalidDestination=Questa cartella contiene già altri file. Scegli una cartella vuota o quella che contiene già PecoFence.
+en.InvalidDestination=Choose an empty folder for a new installation. Only this Arabic edition can be updated in its existing folder.
+zh_CN.InvalidDestination=首次安装请选择空文件夹。只有已安装的阿拉伯语版才能在原目录更新。
+zh_TW.InvalidDestination=首次安裝請選擇空資料夾。只有已安裝的阿拉伯語版才能在原目錄更新。
+ja.InvalidDestination=新規インストールには空のフォルダーを選んでください。既存のフォルダーで更新できるのは、このアラビア語版のみです。
+ko.InvalidDestination=처음 설치할 때는 빈 폴더를 선택하세요. 기존 폴더에서는 이 아랍어판만 업데이트할 수 있습니다.
+de.InvalidDestination=Wähle für eine Neuinstallation einen leeren Ordner. Nur diese arabische Ausgabe lässt sich am bisherigen Ort aktualisieren.
+fr.InvalidDestination=Pour une nouvelle installation, choisissez un dossier vide. Seule cette édition arabe peut être mise à jour dans son dossier actuel.
+es.InvalidDestination=Para una instalación nueva, selecciona una carpeta vacía. Solo esta edición árabe puede actualizarse en su carpeta actual.
+pt_BR.InvalidDestination=Para uma nova instalação, selecione uma pasta vazia. Só esta edição em árabe pode ser atualizada na pasta atual.
+ru.InvalidDestination=Для новой установки выберите пустую папку. Обновлять в прежней папке можно только эту арабскую редакцию.
+it.InvalidDestination=Per una nuova installazione scegli una cartella vuota. Solo questa edizione araba può essere aggiornata nella cartella esistente.
 en.NewerVersion=A newer version of PecoFence is already installed. Uninstall it first to install this older version. Your settings and fences are kept.
 zh_CN.NewerVersion=已经装了更新的 PecoFence。要装这个旧版本，请先卸载。设置和栅栏都会保留。
 zh_TW.NewerVersion=已經安裝了較新的 PecoFence。要安裝這個舊版本，請先解除安裝。設定和圍欄都會保留。
@@ -155,6 +155,7 @@ it.SendUsageStats=Invia statistiche di utilizzo per aiutare a migliorare PecoFen
 [Code]
 const
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#ProductId}_is1';
+  StockUninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\DayuanJiang.PecoFence_is1';
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
 
 var
@@ -320,6 +321,12 @@ var
   PreviousNumber, NewNumber: Int64;
 begin
   Result := '';
+  { Never install over the original product, even when its recorded directory is empty. }
+  if RegQueryStringValue(HKCU, StockUninstallKey, 'InstallLocation', PreviousDir) and
+    SameDirectory(PreviousDir, ExpandConstant('{app}')) then begin
+    Result := CustomMessage('InvalidDestination');
+    Exit;
+  end;
   { A registration whose folder was deleted by hand no longer pins the location. }
   if RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation', PreviousDir) and
     DirExists(PreviousDir) then begin
@@ -336,9 +343,8 @@ begin
         if ComparePackedVersion(PreviousNumber, NewNumber) > 0 then
           Result := CustomMessage('NewerVersion');
     end;
-  end else if DirectoryHasEntries(ExpandConstant('{app}')) and
-    not FileExists(ExpandConstant('{app}\pecofence.exe')) then
-    { A folder the ZIP was extracted into is upgraded in place; unrelated files are not. }
+  end else if DirectoryHasEntries(ExpandConstant('{app}')) then
+    { Only this product's registered directory is eligible for an in-place upgrade. }
     Result := CustomMessage('InvalidDestination');
 end;
 

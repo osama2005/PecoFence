@@ -273,7 +273,7 @@ mod tests {
     fn pipe_name_carries_this_users_sid() {
         let name = pipe_name(Some("x")).expect("token query");
         let sid = name
-            .strip_prefix(r"\\.\pipe\PecoFence.")
+            .strip_prefix(r"\\.\pipe\PecoFenceArabic.")
             .and_then(|rest| rest.strip_suffix(".x"))
             .unwrap_or_default();
         assert!(sid.starts_with("S-1-"), "{name}");

@@ -1,7 +1,8 @@
 """Verify packaged bytes and exercise the real installer under a unique test identity.
 
 Run after make-windows.ps1. Requires Python 3.11+ and Inno Setup 7. Never installs
-the production setup EXE or launches PecoFence. Reports/logs stay under .cache/.
+a production setup for positive fixture installs. The optional hosted CI guard runs the
+actual setup at rejected locations only. Reports/logs stay under .cache/.
 """
 import argparse
 import ctypes
@@ -84,6 +85,7 @@ def main():
     parser.add_argument("--target-dir", type=Path, default=ROOT / "target/package")
     parser.add_argument("--repository", default=os.getenv("GITHUB_REPOSITORY") or "DayuanJiang/PecoFence")
     parser.add_argument("--language", choices=("en", "ar"), default="en", help="Installer language to exercise")
+    parser.add_argument("--fork-destination-guard", action="store_true")
     parser.add_argument("--iscc", help="ISCC.exe; default: the ISCC variable, PATH, then common install folders")
     args = parser.parse_args()
     iscc = find_iscc(args.iscc)
@@ -248,20 +250,48 @@ def main():
         assert reg_value(RUN, run_names[1]) == other_command
         passed.append("uninstall removes managed files/shortcuts, keeps data and another copy's startup entry")
 
-        # A folder an older ZIP was extracted into (the default directory, for some users).
+        # Even recognizable portable/stock executables do not authorize first install over a folder.
         extracted = stage / "extracted zip"
         extracted.mkdir()
         (extracted / "pecofence.exe").write_bytes(b"older ZIP build fixture")
+        (extracted / "WebView2Loader.dll").write_bytes(b"original loader fixture")
         (extracted / "config").mkdir()
         (extracted / "config/config.json").write_text("portable config", encoding="utf-8")
-        setup(new, "adopt-zip-folder", f"/DIR={extracted}")
-        assert Path(reg_value(uninstall_key, "InstallLocation")) == extracted
-        assert (extracted / "pecofence.exe").read_bytes() == (payload / "pecofence.exe").read_bytes()
-        assert (extracted / "config/config.json").read_text(encoding="utf-8") == "portable config"
-        passed.append("a folder holding an extracted ZIP is upgraded in place and keeps its files")
+        keep = {p.relative_to(extracted): p.read_bytes() for p in extracted.rglob("*") if p.is_file()}
+        setup(new, "reject-zip-folder", f"/DIR={extracted}", success=False)
+        assert reg_value(uninstall_key, "InstallLocation") is None
+        assert {p.relative_to(extracted): p.read_bytes() for p in extracted.rglob("*") if p.is_file()} == keep
+        passed.append("unregistered portable program and configuration files are unchanged")
 
-        # Deleting the folder by hand must not pin later installs to the stale registration.
-        shutil.rmtree(extracted)
+        if args.fork_destination_guard:
+            assert os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted"
+            stock_key = UNINSTALL + "\\DayuanJiang.PecoFence_is1"
+            real_key = UNINSTALL + "\\osama2005.PecoFenceArabic_is1"
+            assert reg_value(stock_key, "InstallLocation") is None
+            assert reg_value(real_key, "InstallLocation") is None
+            stock = stage / "stock installation"
+            stock.mkdir()  # The stock registration must protect this folder even when empty.
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, stock_key) as key:
+                winreg.SetValueEx(key, "InstallLocation", 0, winreg.REG_SZ, str(stock))
+                winreg.SetValueEx(key, "DisplayVersion", 0, winreg.REG_SZ, "0.5.6")
+            actual = dist / f"{base}-setup.exe"
+            try:
+                setup(actual, "actual-reject-registered-stock", f"/DIR={stock}", success=False)
+                setup(actual, "actual-reject-stock-binaries", f"/DIR={extracted}", success=False)
+                assert not list(stock.iterdir())
+                assert {p.relative_to(extracted): p.read_bytes() for p in extracted.rglob("*") if p.is_file()} == keep
+                assert reg_value(stock_key, "InstallLocation") == str(stock)
+                assert reg_value(stock_key, "DisplayVersion") == "0.5.6"
+                assert reg_value(real_key, "InstallLocation") is None
+            finally:
+                winreg.DeleteKey(winreg.HKEY_CURRENT_USER, stock_key)
+            passed.append("actual publishable setup refused registered stock and unregistered stock binaries")
+
+        # Deleting the fork folder by hand must not pin later installs to the stale registration.
+        prior = stage / "old fork location"
+        setup(new, "install-before-hand-deletion", f"/DIR={prior}")
+        assert Path(reg_value(uninstall_key, "InstallLocation")) == prior
+        shutil.rmtree(prior)
         relocated = stage / "new location"
         setup(new, "reinstall-after-deleted-folder", f"/DIR={relocated}")
         assert Path(reg_value(uninstall_key, "InstallLocation")) == relocated
