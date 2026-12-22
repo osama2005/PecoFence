@@ -262,6 +262,7 @@ const CMD_FENCE_SCRIPT_FOLDER: u32 = 502;
 const CMD_FENCE_SCRIPT_INTERVAL_BASE: u32 = 1900;
 /// A plugin fence's 插件设置: the settings page at this fence's settings.
 const CMD_FENCE_PLUGIN_SETTINGS: u32 = 1930;
+const CMD_FENCE_RECENT_BASE: u32 = 1932;
 /// The inbox's 为空时自动隐藏 (in place of 删除栅栏).
 const CMD_FENCE_HIDE_EMPTY: u32 = 305;
 const CMD_FENCE_DESKTOP_LAYOUT: u32 = 306;
@@ -322,7 +323,9 @@ const _: () = assert!(
     CMD_TAB_ATTACH_BASE > CMD_COL_RESET_WIDTHS && CMD_TAB_ATTACH_BASE + 1000 <= CMD_SHELL_FIRST
 );
 const _: () = assert!(
-    CMD_FENCE_SCRIPT_INTERVAL_BASE + 10 < CMD_FENCE_VD_ALL
+    CMD_FENCE_SCRIPT_INTERVAL_BASE + 10 < CMD_FENCE_PLUGIN_SETTINGS
+        && CMD_FENCE_PLUGIN_SETTINGS < CMD_FENCE_RECENT_BASE
+        && CMD_FENCE_RECENT_BASE + super::recent::MENU_LIMIT as u32 <= CMD_FENCE_VD_ALL
         && CMD_FENCE_VD_BASE + VD_MENU_MAX as u32 <= CMD_TAB_ATTACH_BASE
 );
 
@@ -1351,6 +1354,39 @@ impl App {
                 }
             }
         }
+        // Only offer entries still present in this tab, never files belonging to another
+        // fence or an old portal location. The menu does not reorder the fence.
+        let mut recent_ids = Vec::new();
+        if f.tool.is_none() {
+            let eligible: std::collections::HashMap<_, _> = self
+                .state
+                .items_of(&f)
+                .into_iter()
+                .filter(|it| !it.is_folder && it.path().is_some())
+                .map(|it| (it.id, &it.display_name))
+                .collect();
+            let recent_menu = PopupMenu::new();
+            for (id, name) in self
+                .recent_items
+                .in_fence(fence)
+                .filter_map(|id| eligible.get(&id).map(|name| (id, name)))
+                .take(super::recent::MENU_LIMIT)
+            {
+                recent_menu.item(
+                    CMD_FENCE_RECENT_BASE + recent_ids.len() as u32,
+                    &menu_label(name),
+                    false,
+                    false,
+                );
+                recent_ids.push(id);
+            }
+            let label = pecofence_core::i18n::text("最近打开的文件");
+            if recent_ids.is_empty() {
+                menu.item(CMD_FENCE_RECENT_BASE, label, false, true);
+            } else {
+                menu.submenu(label, recent_menu);
+            }
+        }
         // 智能栅栏: change the search, run it now, see its folders, start or get Everything.
         if let Some(spec) = f.smart.as_ref() {
             menu.item(
@@ -1946,6 +1982,19 @@ impl App {
         let cmd = self.track_menu("fence", || menu.show_context(owner, x, y));
         tracing::info!(cmd, "fence menu closed");
         match cmd {
+            c if (CMD_FENCE_RECENT_BASE..CMD_FENCE_RECENT_BASE + recent_ids.len() as u32)
+                .contains(&c) =>
+            {
+                let item = recent_ids[(c - CMD_FENCE_RECENT_BASE) as usize];
+                // A watcher may have removed it while the context menu was open.
+                if self.state.fence(fence).is_some_and(|current| {
+                    self.state.items_of(current).iter().any(|it| {
+                        it.id == item && !it.is_folder && it.path().is_some()
+                    })
+                }) {
+                    self.queue.push(Command::LaunchItem { item, from: fence, inside: false });
+                }
+            }
             CMD_FENCE_ROLL => self.toggle_roll(host),
             CMD_FENCE_RENAME => self.begin_rename(fence),
             CMD_TAB_NEW if !self.fence_room_or_notice() => {}

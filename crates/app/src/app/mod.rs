@@ -91,6 +91,7 @@ mod plugins;
 mod portals;
 mod push;
 mod rating;
+mod recent;
 mod search;
 mod settings;
 mod shared_folder;
@@ -844,6 +845,7 @@ pub struct App {
     peek_only: Option<HWND>,
     /// The search list (rows, Everything's answer, a dialog waiting behind the Peek).
     search: search::SearchState,
+    recent_items: recent::RecentItems<FenceId, ItemId>,
     /// 「安装 Everything」 is running winget.
     everything_installing: bool,
     /// A settings slider's live tick is being applied: `apply_cell_snap` waits for the release.
@@ -2964,6 +2966,7 @@ impl App {
             peek_passed_over: None,
             peek_only: None,
             search: Default::default(),
+            recent_items: Default::default(),
             everything_installing: false,
             snap_held: false,
             dying: Vec::new(),
