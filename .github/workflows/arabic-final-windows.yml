@@ -25,7 +25,7 @@ jobs:
       - name: Pin the reviewed Arabic final source
         shell: pwsh
         env:
-          REVIEWED_SOURCE: '3b2fe7281511e891e3e54b251a9e1e0ada103aa7'
+          REVIEWED_SOURCE: 'a8a6fd7930e8b0bb6b161e118d1f5e9ccbfde402'
         run: |
           $actual = git rev-parse HEAD^
           if ($LASTEXITCODE -ne 0 -or $actual -cne $env:REVIEWED_SOURCE) { throw 'Unexpected preview source' }
