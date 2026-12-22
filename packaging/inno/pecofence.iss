@@ -9,10 +9,10 @@
   #error Repository is required
 #endif
 #define NumericVersion Copy(AppVersion, 1, Pos('-', AppVersion + '-') - 1)
-#define ProductId "DayuanJiang.PecoFence"
-#define ProductName "PecoFence"
-#define CurrentRunName "PecoFence"
-#define LegacyRunName "openFence"
+#define ProductId "osama2005.PecoFenceArabic"
+#define ProductName "PecoFence Arabic"
+#define CurrentRunName "PecoFenceArabic"
+#define LegacyRunName "PecoFenceArabic.legacy"
 #define AppMutexNames "Local\PecoFence.SingleInstance,Local\openFence.SingleInstance"
 ; Integration tests compile this same script with an isolated identity. The public
 ; packaging command never sets TestIdentity; test installers must never be shipped.
@@ -228,7 +228,7 @@ var
   Marker: String;
   Unticked: Boolean;
 begin
-  Marker := ExpandConstant('{localappdata}\PecoFence\usage.off');
+  Marker := ExpandConstant('{localappdata}\PecoFenceArabic\usage.off');
   Unticked := not WizardIsTaskSelected('usagestats');
 #ifdef TestIdentity
   if Unticked then
@@ -362,7 +362,7 @@ var
   ResultCode: Integer;
 begin
 #ifndef TestIdentity
-  Kept := ExpandConstant('{localappdata}\PecoFence\icons-hidden.kept');
+  Kept := ExpandConstant('{localappdata}\PecoFenceArabic\icons-hidden.kept');
   if FileExists(Kept) then
     Exec(ExpandConstant('{app}\pecofence-watchdog.exe'), '0 "' + Kept + '"', '', SW_HIDE,
       ewWaitUntilTerminated, ResultCode);

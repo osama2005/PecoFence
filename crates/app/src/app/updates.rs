@@ -177,7 +177,7 @@ pub(super) fn user_agent() -> String {
 
 /// The release API, the prefix its files must be downloaded from, and the site's copy of the
 /// latest release.
-fn source(test_instance: bool) -> (String, String, String) {
+fn source(test_instance: bool) -> Option<(String, String, String)> {
     match pecofence_core::brand::var(URL_VAR) {
         Ok(url) if test_instance && url.starts_with("http://127.0.0.1:") => {
             let origin = url.split('/').take(3).collect::<Vec<_>>().join("/") + "/";
@@ -185,13 +185,9 @@ fn source(test_instance: bool) -> (String, String, String) {
                 .ok()
                 .filter(|u| u.starts_with("http://127.0.0.1:"))
                 .unwrap_or_else(|| format!("{origin}update.json"));
-            (url, origin, site)
+            Some((url, origin, site))
         }
-        _ => (
-            updates::latest_release_url(),
-            updates::download_base(),
-            updates::site_update_url(),
-        ),
+        _ => None,
     }
 }
 
@@ -249,7 +245,8 @@ fn site_copy(site: &str, base: &str, ui_language: &str) -> std::result::Result<R
 /// UI language `ui_language` (one more request, only then: GitHub's raw file, or the site's
 /// copy of the same version when that file cannot be read; a failure only loses that line).
 fn check(test_instance: bool, ui_language: &str) -> std::result::Result<Done, String> {
-    let (url, base, site) = source(test_instance);
+    let (url, base, site) = source(test_instance)
+        .ok_or("this fork only supports manual updates from its Releases page")?;
     let started = Instant::now();
     let github = get_in_time(&url, "Accept: application/vnd.github+json")
         .and_then(|body| updates::parse_release(&String::from_utf8_lossy(&body), &base));
@@ -447,6 +444,11 @@ static START_FOUND: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::n
 /// the new version does not get through its first minute, and the old one is put back.
 /// Anything else an update left is removed.
 pub(crate) fn finish_zip_update() {
+    if !pecofence_core::brand::var("PECOFENCE_INSTANCE")
+        .is_ok_and(|name| !name.trim().is_empty() && test_feed())
+    {
+        return;
+    }
     use std::sync::atomic::Ordering::Relaxed;
     let Some(dir) = program_dir() else {
         return;
@@ -507,6 +509,11 @@ pub(crate) fn finish_zip_update() {
 /// The new version of the ZIP edition has run for a minute, or ends as it should: it is
 /// confirmed, and the old version's files go.
 pub(crate) fn confirm_zip_update() {
+    if !pecofence_core::brand::var("PECOFENCE_INSTANCE")
+        .is_ok_and(|name| !name.trim().is_empty() && test_feed())
+    {
+        return;
+    }
     let Some(dir) = program_dir() else {
         return;
     };
@@ -527,7 +534,7 @@ pub(crate) fn confirm_zip_update() {
 impl App {
     /// `None` for the Store edition, which shows no update controls.
     fn update_edition(&self) -> Option<&'static str> {
-        if pecofence_platform::process::is_packaged() {
+        if self.instance.is_none() || !test_feed() || pecofence_platform::process::is_packaged() {
             return None;
         }
         let installed = std::env::current_exe()
@@ -769,6 +776,9 @@ impl App {
 
     /// Arms the automatic check: the first about a minute after start, then once a day.
     pub(super) fn arm_update_check(&self, first: bool) {
+        if self.update_edition().is_none() {
+            return;
+        }
         let [after_start, every, ..] = check_delays();
         let ms = if first { after_start } else { every };
         window::set_timer(self.control.hwnd(), TIMER_UPDATE_CHECK, ms);
@@ -832,6 +842,9 @@ impl App {
     /// edition replaces its files with the release's zip; a release without the file, or a
     /// winget copy, opens the download page.
     pub(super) fn update_now(&mut self, by: &'static str) {
+        if self.update_edition().is_none() {
+            return;
+        }
         let Some(release) = self.updates.found.clone() else {
             return;
         };
@@ -1047,6 +1060,9 @@ impl App {
     /// Startup is done: a new version the ZIP edition just put in place is confirmed once it
     /// has run for a minute, and what the start found of the last update is said.
     pub(super) fn after_zip_update_start(&mut self) {
+        if self.update_edition().is_none() {
+            return;
+        }
         if program_dir().is_some_and(|dir| dir.join(zip_update::OLD).exists()) {
             let wait = std::time::Duration::from_millis(u64::from(check_delays()[4]));
             let _ = std::thread::Builder::new()

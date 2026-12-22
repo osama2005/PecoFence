@@ -4,6 +4,11 @@ use std::env::VarError;
 use std::ffi::OsString;
 
 pub const NAME: &str = "PecoFence";
+/// This fork does not reuse the original application's profile or startup entry.
+pub const DATA_DIR: &str = "PecoFenceArabic";
+pub const AUTOSTART_NAME: &str = "PecoFenceArabic";
+pub const RELEASES_URL: &str = "https://github.com/osama2005/PecoFence/releases";
+pub const IMPORT_PRIOR_EDITION_AUTOMATICALLY: bool = false;
 /// Microsoft Store product id (Partner Center, packaging/msix/identity.json).
 pub const STORE_PRODUCT_ID: &str = "9MV6WG3XNWSX";
 pub const REPOSITORY_URL: &str = "https://github.com/DayuanJiang/PecoFence";
@@ -48,12 +53,12 @@ pub fn instance_mutex_names(instance: Option<&str>) -> [String; 2] {
     ]
 }
 
-/// Named pipe the CLI (`pecofence-cli`) talks to: `PecoFence.<user SID>[.<instance>]`. Pipe
+/// Named pipe the CLI (`pecofence-cli`) talks to: `PecoFenceArabic.<user SID>[.<instance>]`. Pipe
 /// names are machine-wide, so the SID keeps two signed-in accounts apart, while the same user
 /// in another session (ssh) still reaches their own instance.
 pub fn ipc_pipe_name(user_sid: &str, instance: Option<&str>) -> String {
     format!(
-        r"\\.\pipe\PecoFence.{user_sid}{}",
+        r"\\.\pipe\PecoFenceArabic.{user_sid}{}",
         instance_suffix(instance)
     )
 }
@@ -65,7 +70,7 @@ pub const PREVIOUS_LOG: &str = ".prev";
 pub const SHARE_LOG: &str = ".share";
 pub const PREVIOUS_SHARE_LOG: &str = ".share.prev";
 
-/// Log file in `%LOCALAPPDATA%\PecoFence`: `pecofence[.name]<suffix>.log`, one set per instance.
+/// Log file in `%LOCALAPPDATA%\PecoFenceArabic`: `pecofence[.name]<suffix>.log`, one set per instance.
 pub fn log_file_name(instance: Option<&str>, suffix: &str) -> String {
     format!("pecofence{}{suffix}.log", instance_suffix(instance))
 }
@@ -122,12 +127,12 @@ mod tests {
         let sid = "S-1-5-21-1-2-3-1001";
         assert_eq!(
             ipc_pipe_name(sid, None),
-            r"\\.\pipe\PecoFence.S-1-5-21-1-2-3-1001"
+            r"\\.\pipe\PecoFenceArabic.S-1-5-21-1-2-3-1001"
         );
         assert_eq!(ipc_pipe_name(sid, Some(" ")), ipc_pipe_name(sid, None));
         assert_eq!(
             ipc_pipe_name(sid, Some(" test ")),
-            r"\\.\pipe\PecoFence.S-1-5-21-1-2-3-1001.test"
+            r"\\.\pipe\PecoFenceArabic.S-1-5-21-1-2-3-1001.test"
         );
         assert_ne!(
             ipc_pipe_name(sid, None),

@@ -1347,7 +1347,9 @@ impl App {
         fences::log_monitors(&areas);
         // The Store edition shares %APPDATA%\PecoFence with the setup edition: its own folder
         // of before is brought over first (`shared_folder.rs`).
-        let store_asks = (process::is_packaged() && !args.portable)
+        let store_asks = (pecofence_core::brand::IMPORT_PRIOR_EDITION_AUTOMATICALLY
+            && process::is_packaged()
+            && !args.portable)
             .then(shared_folder::share_folder)
             .flatten();
         let (store_asks, store_first) = store_asks.unzip();
@@ -3662,7 +3664,9 @@ impl App {
         if let Some(own) = store_first {
             app.take_over_at_start(&own);
         }
-        app.look_for_earlier_layout(&args);
+        if pecofence_core::brand::IMPORT_PRIOR_EDITION_AUTOMATICALLY {
+            app.look_for_earlier_layout(&args);
+        }
         // Portable/development runs do not change login startup. Normal releases
         // adopt the renamed entry while keeping an existing working PecoFence copy.
         if !args.portable {

@@ -1559,6 +1559,10 @@ impl App {
                     | "pluginAsked" | "pluginDeclined" | "pluginLocalFolder"
                     | "pluginLocalInstall" | "pluginLocalCancel"),
                 ) => self.on_plugin_action(name, &v),
+                Some("openForkReleases") => {
+                    let url = pecofence_core::brand::RELEASES_URL;
+                    super::items::open_detached(url, None, "fork releases", |_| ());
+                }
                 Some("openRepository") => {
                     let url = pecofence_core::brand::REPOSITORY_URL;
                     super::items::open_detached(url, None, "repository", |_| ());

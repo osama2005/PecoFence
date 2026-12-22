@@ -38,24 +38,25 @@ fn startup_actions(
 /// unzipping a new build and launching it is enough. Also adopts the previous product
 /// name's entry and removes it only after the new one is written.
 pub fn reconcile_product(wanted: bool, development: bool) -> Result<()> {
-    use pecofence_core::brand::{LEGACY_AUTOSTART, NAME};
+    use pecofence_core::brand::{AUTOSTART_NAME, LEGACY_AUTOSTART};
     if crate::process::is_packaged() {
         return Ok(());
     }
-    let current = registered_path(NAME);
+    let current = registered_path(AUTOSTART_NAME);
     let actions = startup_actions(
         wanted,
         development,
         current
             .as_deref()
             .map(|path| same_executable(path, &exe_path())),
-        registered_path(LEGACY_AUTOSTART).is_some(),
+        pecofence_core::brand::IMPORT_PRIOR_EDITION_AUTOMATICALLY
+            && registered_path(LEGACY_AUTOSTART).is_some(),
     );
     if actions.register_current {
-        set_enabled(NAME, true, false)?;
+        set_enabled(AUTOSTART_NAME, true, false)?;
     }
     if actions.remove_current {
-        set_enabled(NAME, false, false)?;
+        set_enabled(AUTOSTART_NAME, false, false)?;
     }
     if actions.remove_legacy {
         set_enabled(LEGACY_AUTOSTART, false, false)?;
@@ -67,12 +68,14 @@ pub fn reconcile_product(wanted: bool, development: bool) -> Result<()> {
 /// Store (MSIX) installs leave the registry alone: the package startup task owns autostart.
 /// A portable copy's entry starts it with `--portable`, so it opens its own configuration.
 pub fn set_product_enabled(enabled: bool, portable: bool) -> Result<()> {
-    use pecofence_core::brand::{LEGACY_AUTOSTART, NAME};
+    use pecofence_core::brand::{AUTOSTART_NAME, LEGACY_AUTOSTART};
     if crate::process::is_packaged() {
         return Ok(());
     }
-    set_enabled(NAME, enabled, portable)?;
-    if registered_path(LEGACY_AUTOSTART).is_some() {
+    set_enabled(AUTOSTART_NAME, enabled, portable)?;
+    if pecofence_core::brand::IMPORT_PRIOR_EDITION_AUTOMATICALLY
+        && registered_path(LEGACY_AUTOSTART).is_some()
+    {
         set_enabled(LEGACY_AUTOSTART, false, false)?;
     }
     Ok(())
@@ -82,15 +85,15 @@ pub fn set_product_enabled(enabled: bool, portable: bool) -> Result<()> {
 /// it without `--portable`, which opens the %APPDATA% configuration at sign-in: it gets the
 /// flag here.
 pub fn adopt_portable_entry() -> bool {
-    use pecofence_core::brand::NAME;
-    let Some(command) = registered_command(NAME) else {
+    use pecofence_core::brand::AUTOSTART_NAME;
+    let Some(command) = registered_command(AUTOSTART_NAME) else {
         return false;
     };
     if !same_executable(command_path(&command), &exe_path()) {
         return false;
     }
     if !command.contains("--portable") {
-        match set_enabled(NAME, true, true) {
+        match set_enabled(AUTOSTART_NAME, true, true) {
             Ok(()) => tracing::info!("startup entry of this portable copy gets --portable"),
             Err(e) => tracing::warn!(error = %e, "startup entry could not get --portable"),
         }
@@ -191,7 +194,7 @@ pub fn set_command(value_name: &str, command: Option<&str>) -> Result<()> {
 
 /// The command line of PecoFence's own startup entry, whichever copy it starts.
 pub fn product_command() -> Option<String> {
-    registered_command(pecofence_core::brand::NAME)
+    registered_command(pecofence_core::brand::AUTOSTART_NAME)
 }
 
 /// The executable path currently registered for `value_name` (quotes stripped), if any.

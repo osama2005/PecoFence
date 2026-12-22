@@ -147,7 +147,7 @@ fn parse_args() -> app::Args {
 /// dumps. Without `LOCALAPPDATA` in the environment, the folder Windows names.
 pub(crate) fn log_dir() -> Option<std::path::PathBuf> {
     let (base, _) = pecofence_platform::shell::local_app_data().ok()?;
-    let dir = base.join("PecoFence");
+    let dir = base.join(pecofence_core::brand::DATA_DIR);
     std::fs::create_dir_all(&dir).ok()?;
     Some(dir)
 }
@@ -426,14 +426,6 @@ fn main() -> Result<()> {
     args.restarted_after_crash = restarted_after_crash;
     args.restart_times = restart_times;
     let exit_after = args.exit_after_ms;
-    // Back after an update closed it. Not named test instances: their environment would be
-    // lost and the restart would take the main instance's place.
-    if args.instance.is_none()
-        && exit_after.is_none()
-        && let Err(e) = pecofence_platform::process::register_restart_after_update()
-    {
-        tracing::warn!(error = %e, "restart after updates not registered");
-    }
 
     if by_signin_task {
         wait_for_the_desktop();

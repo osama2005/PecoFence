@@ -217,9 +217,9 @@ fn config_dir_from<E: std::fmt::Display>(
         return (portable_config_dir(), FolderFrom::Portable);
     }
     match roaming() {
-        Ok((base, shell::AppDataFrom::Env)) => (base.join("PecoFence"), FolderFrom::Env),
+        Ok((base, shell::AppDataFrom::Env)) => (base.join(pecofence_core::brand::DATA_DIR), FolderFrom::Env),
         Ok((base, shell::AppDataFrom::KnownFolder)) => {
-            (base.join("PecoFence"), FolderFrom::KnownFolder)
+            (base.join(pecofence_core::brand::DATA_DIR), FolderFrom::KnownFolder)
         }
         Err(error) => {
             tracing::error!(
@@ -405,7 +405,10 @@ fn saver_for(store: &ConfigStore) -> ConfigSaver {
 impl AppState {
     pub fn load(work_areas: Vec<WorkArea>, portable: bool) -> Self {
         let (directory, folder_from) = config_dir(portable);
-        let store = if portable || folder_from == FolderFrom::None {
+        let store = if portable
+            || folder_from == FolderFrom::None
+            || !pecofence_core::brand::IMPORT_PRIOR_EDITION_AUTOMATICALLY
+        {
             ConfigStore::new(&directory)
         } else {
             ConfigStore::with_legacy(
@@ -451,7 +454,11 @@ impl AppState {
         let (config, first_run, recovered_from) = match outcome {
             LoadOutcome::Primary(c) => (c, false, None),
             LoadOutcome::Recovered(c, from) => (c, false, Some(from)),
-            LoadOutcome::Fresh(c) => (c, report.locked.is_none(), None),
+            LoadOutcome::Fresh(mut c) => {
+                c.settings.autostart = false;
+                c.settings.auto_check_updates = false;
+                (c, report.locked.is_none(), None)
+            }
         };
         // 菜单样式 at this start: the default (no file, or a file from before the setting), 紧凑
         // once for the Windows 11 look that 0.5.4 saved as its default, or what the file says.
@@ -6431,7 +6438,7 @@ mod tests {
             (shell::AppDataFrom::KnownFolder, FolderFrom::KnownFolder),
         ] {
             let (dir, from) = config_dir_from(false, || -> Found { Ok((roaming.clone(), found)) });
-            assert_eq!(dir, roaming.join("PecoFence"));
+            assert_eq!(dir, roaming.join(pecofence_core::brand::DATA_DIR));
             assert_eq!(from, want);
         }
     }

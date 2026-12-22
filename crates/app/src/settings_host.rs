@@ -166,7 +166,7 @@ pub fn load_library() {
 pub fn user_data_folder() -> PathBuf {
     pecofence_platform::shell::local_app_data()
         .map_or_else(|_| std::env::temp_dir(), |(dir, _)| dir)
-        .join("PecoFence")
+        .join(pecofence_core::brand::DATA_DIR)
         // Keep independent instances from sharing incompatible controller options.
         .join("WebView2Profiles")
         .join(profile_name(
