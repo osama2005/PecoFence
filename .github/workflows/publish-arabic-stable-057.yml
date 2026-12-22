@@ -1,0 +1,69 @@
+name: Publish verified Arabic Windows 0.5.7
+on:
+  push:
+    branches: [publish-arabic-stable-057]
+    paths: ['.github/workflows/publish-arabic-stable-057.yml']
+permissions:
+  actions: read
+  contents: write
+concurrency: publish-arabic-stable-057
+jobs:
+  publish:
+    if: github.repository == 'osama2005/PecoFence'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: osama2005/PecoFence
+      TAG: arabic-stable-0.5.7
+      SOURCE: 293686b71287668875d2af5270d228d862067ecf
+      SETUP_HASH: bc1a0887d67e24f36e02f6f1111b7603aa420be8675b4c69a5c63b851f8fba04
+      ZIP_HASH: 3ce19ec90e9cfdc0e928465ac499ce8dfcb56d6478cf1b783268fa89fcb4a859
+    steps:
+      - name: Verify approved Windows run and exact matching assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/$GH_REPO/actions/runs/51012490384 | jq -e '.conclusion == "success" and .head_sha == "debf1ee845f84d3e9f7ed1f76497717df0b12654"'
+          gh api repos/$GH_REPO/actions/artifacts/17528633270 | jq -e '.workflow_run.id == 51012490384 and .expired == false and .digest == "sha256:97e70a036c698211c4f79a96d8b94ada0d587e0da1cd11d5085b9cda6616c8f5"'
+          gh run download 51012490384 --name PecoFence-Arabic-Next-Windows-x64-candidate --dir dist
+          cd dist
+          test "$(find . -type f | wc -l)" -eq 4
+          printf '%s  %s\n' "$SETUP_HASH" pecofence-v0.5.7-x64-arabic-setup.exe "$ZIP_HASH" pecofence-v0.5.7-x64-arabic-portable.zip | sha256sum -c -
+          for f in *.sha256; do tr -d '\r' < "$f" | sha256sum -c -; done
+      - name: Publish the installer and portable ZIP together
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > release.md <<'NOTES'
+          إصدار PecoFence العربي **0.5.7** لنظام **Windows 11 x64**.
+          
+          ## اختر الملف المناسب
+          - **مُثبّت EXE:** لتثبيت النسخة العربية أو تحديثها.
+          - **الحزمة المحمولة ZIP:** فكّ الضغط كاملًا في مجلد منفصل، ثم شغّل `pecofence.exe --portable`. لا تنقل الملف التنفيذي وحده.
+          - ملفات `.sha256` للتحقق من سلامة التنزيل. الملفات غير موقّعة رقميًا.
+          
+          ## أبرز التغييرات
+          - واجهة «هادئة» اختيارية، ومعاينة لتغييرات المظهر قبل حفظها، وقفل اللوحات.
+          - معاينة للفرز قبل تطبيقه، مع تحديد الملفات والتراجع؛ صندوق الوارد ومراجعة الملفات القديمة بدون حذف تلقائي.
+          - بحث عربي يتجاهل التشكيل وبعض اختلافات الألف والأرقام، و«آخر الملفات المفتوحة» لكل لوحة خلال الجلسة، واختصارات للملفات بين اللوحات دون نقل الأصل.
+          - المسافة تعرض الصور المحلية وأول صفحة من PDF داخل التطبيق، بدون QuickLook أو Seer.
+          - `Ctrl+Alt+Shift+F11` يخفي كل لوحات PecoFence مؤقتًا ويرجعها لحالتها السابقة. هذا ليس حماية لخصوصية مشاركة الشاشة.
+          
+          أغلق النسخة الأصلية قبل تشغيل إصدار الفورك. إعدادات النسخة العربية منفصلة؛ ويظل التحديث يدويًا من صفحة الإصدارات. معلومات الفتح في مراجعة الملفات القديمة تقتصر على ما سجّله PecoFence، ولا تشمل فتح الملف من تطبيقات أخرى.
+          
+          المشروع الأصلي: [Dayuan Jiang / PecoFence](https://github.com/DayuanJiang/PecoFence).
+          
+          [اختبارات البناء والتثبيت على ويندوز](https://github.com/osama2005/PecoFence/actions/runs/51012490384).
+          NOTES
+          gh release create "$TAG" dist/* --target "$SOURCE" --draft --title "PecoFence 0.5.7 | الإصدار العربي لويندوز x64" --notes-file release.md
+          verify_assets() {
+            gh release view "$TAG" --json assets | jq -e --arg setup "$SETUP_HASH" --arg zip "$ZIP_HASH" '
+              (.assets | length == 4) and
+              (.assets | any(.name == "pecofence-v0.5.7-x64-arabic-setup.exe" and .digest == ("sha256:" + $setup))) and
+              (.assets | any(.name == "pecofence-v0.5.7-x64-arabic-portable.zip" and .digest == ("sha256:" + $zip)))'
+          }
+          verify_assets
+          gh release edit "$TAG" --draft=false --latest
+          test "$(gh api repos/$GH_REPO/git/ref/tags/$TAG --jq .object.sha)" = "$SOURCE"
+          gh release view "$TAG" --json isDraft,isPrerelease,url | jq -e '.isDraft == false and .isPrerelease == false'
+          verify_assets
