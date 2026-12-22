@@ -16,9 +16,17 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - shell: pwsh
+      - name: Check every locale's catalog and Arabic behavior
+        shell: pwsh
+        run: |
+          python scripts/check-locales.py
+          if ($LASTEXITCODE -ne 0) { throw 'Localized source coverage failed' }
+          node scripts/test-arabic-catalog.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Arabic frontend locale checks failed' }
+      - name: Compile and test desktop interaction paths
+        shell: pwsh
         run: |
           rustup toolchain install 1.95.0-x86_64-pc-windows-msvc --profile minimal
           if ($LASTEXITCODE -ne 0) { throw 'Rust setup failed' }
-          cargo +1.95.0 test --locked -p pecofence-core matcher::tests
-          if ($LASTEXITCODE -ne 0) { throw 'Local search or highlight tests failed' }
+          cargo +1.95.0 test --locked --workspace
+          if ($LASTEXITCODE -ne 0) { throw 'Windows workspace tests failed' }

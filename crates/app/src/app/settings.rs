@@ -1910,6 +1910,7 @@ impl App {
         self.sync_usage();
         self.sync_peek_hotkey();
         self.sync_windows_desktop_hotkey();
+        self.sync_fences_toggle_hotkey();
         self.sync_dialog_jump();
         if icons_toggled {
             self.desktop_icons_setting_changed();

@@ -519,13 +519,19 @@ impl App {
         }
         // While 「临时显示 Windows 桌面」 is on, 「回到栅栏」 is the one way back: 「显示所有栅栏」
         // would do the same, and 「重新隐藏桌面图标」 would leave neither fences nor icons.
+        let visibility = if hidden {
+            pecofence_core::i18n::text("显示所有栅栏")
+        } else {
+            pecofence_core::i18n::text("隐藏所有栅栏")
+        };
+        let visibility = if self.fences_toggle_hotkey && !self.windows_desktop {
+            format!("{visibility}\t{TOGGLE_FENCES_SHORTCUT}")
+        } else {
+            visibility.to_string()
+        };
         menu.item(
             CMD_TOGGLE_FENCES,
-            if hidden {
-                pecofence_core::i18n::text("显示所有栅栏")
-            } else {
-                pecofence_core::i18n::text("隐藏所有栅栏")
-            },
+            &visibility,
             false,
             self.windows_desktop,
         )

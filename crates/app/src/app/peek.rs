@@ -244,6 +244,31 @@ impl App {
         free
     }
 
+    /// Quick-hide uses the same behavior as its tray action. It is not a privacy mode:
+    /// exclusions still apply and Windows screen sharing is unaffected.
+    pub(super) fn sync_fences_toggle_hotkey(&mut self) {
+        let enabled = self.state.config.settings.quick_hide.enabled && !self.hotkeys_paused;
+        if self.fences_toggle_hotkey == enabled {
+            return;
+        }
+        let hwnd = self.control.hwnd();
+        if enabled {
+            const VK_F10: u32 = 0x79;
+            self.fences_toggle_hotkey = hotkey::register(
+                hwnd,
+                HOTKEY_TOGGLE_FENCES,
+                hotkey::mods::CONTROL | hotkey::mods::ALT | hotkey::mods::SHIFT | hotkey::mods::NOREPEAT,
+                VK_F10,
+            );
+            if !self.fences_toggle_hotkey {
+                tracing::debug!("quick hide shortcut unavailable; the tray action is unaffected");
+            }
+        } else {
+            hotkey::unregister(hwnd, HOTKEY_TOGGLE_FENCES);
+            self.fences_toggle_hotkey = false;
+        }
+    }
+
     /// The settings page started recording a shortcut: release ours so that pressing one
     /// reaches the page instead of starting a Peek or 「临时显示 Windows 桌面」.
     pub(super) fn pause_hotkeys(&mut self) {
@@ -259,6 +284,7 @@ impl App {
         }
         self.drop_plugin_keys();
         self.hotkeys_paused = true;
+        self.sync_fences_toggle_hotkey();
         self.sync_double_ctrl();
     }
 
@@ -287,6 +313,7 @@ impl App {
         self.sync_peek_hotkey();
         self.sync_windows_desktop_hotkey();
         self.sync_plugin_keys();
+        self.sync_fences_toggle_hotkey();
         if (self.peek_hotkey, self.windows_desktop_hotkey) != before {
             self.push_settings_state();
         }
