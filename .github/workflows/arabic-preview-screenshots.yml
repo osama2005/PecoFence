@@ -1,0 +1,136 @@
+name: Capture Arabic PecoFence on Windows
+'on':
+  push:
+    branches: [arabic-preview-screenshots-qa]
+    paths: ['.github/workflows/arabic-preview-screenshots.yml']
+permissions:
+  contents: read
+jobs:
+  capture:
+    if: github.repository == 'osama2005/PecoFence'
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - name: Start the exact published Windows app in a disposable profile and capture its Settings
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP 'pecofence.zip'
+          $work = Join-Path $env:RUNNER_TEMP 'pecofence-capture'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/osama2005/PecoFence/releases/download/arabic-preview-0.5.6-win-x64/pecofence-v0.5.6-x64-arabic-preview-portable.zip' -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ine 'f23b338081480698b14deb1f9e290072598c1af5567e47fdf9cf44f6165a2f77') { throw 'ZIP hash mismatch' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $work
+          $exe = @(Get-ChildItem $work -Recurse -File -Filter pecofence.exe)
+          if ($exe.Count -ne 1) { throw 'Unexpected app archive' }
+          $app = $exe[0].FullName
+          $dir = $exe[0].Directory.FullName
+          $env:PECOFENCE_INSTANCE = 'arabic-photo-fixture'
+          $env:LOCALAPPDATA = Join-Path $work 'fixture-local'
+          $env:APPDATA = Join-Path $work 'fixture-roaming'
+          $env:RUST_LOG = 'info'
+          $output = (New-Item -ItemType Directory -Force captures).FullName
+          $seed = Start-Process -FilePath $app -WorkingDirectory $dir -ArgumentList '--portable','--no-hide-icons','--exit-after','1700' -Wait -PassThru
+          if ($seed.ExitCode -ne 0) { throw "Fixture seed exit $($seed.ExitCode)" }
+          $cfg = Join-Path $dir 'config/config.json'
+          $json = Get-Content -LiteralPath $cfg -Raw -Encoding UTF8 | ConvertFrom-Json
+          $json.settings.language = 'ar'
+          $json.settings.theme = 'light'
+          $json.settings.autostart = $false
+          $json.settings.hideRealIcons = $false
+          $json.settings.peek.enabled = $false
+          $json.settings.quickHide.enabled = $false
+          [IO.File]::WriteAllText($cfg, ($json | ConvertTo-Json -Depth 90), (New-Object System.Text.UTF8Encoding($false)))
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName UIAutomationClient
+          Add-Type -AssemblyName UIAutomationTypes
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Text;
+          using System.Runtime.InteropServices;
+          public static class PecoPhoto {
+            public delegate bool Visitor(IntPtr h, IntPtr data);
+            [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left,Top,Right,Bottom; }
+            [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+            [DllImport("user32.dll")] public static extern bool EnumWindows(Visitor visit,IntPtr data);
+            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+            [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h,StringBuilder name,int cap);
+            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out Rect r);
+            [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h,IntPtr after,int X,int Y,int cx,int cy,uint flags);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint n,uint x,uint y,uint d,IntPtr ext);
+            public static IntPtr Find(uint pid) {
+              IntPtr found=IntPtr.Zero; EnumWindows((h,_) => {
+                uint p; GetWindowThreadProcessId(h,out p); var name=new StringBuilder(200);
+                if (p==pid && IsWindowVisible(h) && GetClassName(h,name,200)>0 && name.ToString()=="PecoFence.Settings") { found=h; return false; }
+                return true;
+              },IntPtr.Zero); return found;
+            }
+          }
+          '@
+          [void][PecoPhoto]::SetProcessDPIAware()
+          function Arab([string]$hex) {
+            return -join ($hex.Split(' ') | ForEach-Object {[char][Convert]::ToInt32($_,16)})
+          }
+          $proc = Start-Process -FilePath $app -WorkingDirectory $dir -ArgumentList '--portable','--no-hide-icons','--open-settings','--exit-after','70000' -PassThru
+          $deadline = (Get-Date).AddSeconds(32)
+          $win = [IntPtr]::Zero
+          $log = Join-Path $env:LOCALAPPDATA 'PecoFence/pecofence.arabic-photo-fixture.log'
+          do {
+            Start-Sleep -Milliseconds 350
+            $win = [PecoPhoto]::Find([uint32]$proc.Id)
+            $ready = (Test-Path -LiteralPath $log) -and (Select-String -LiteralPath $log -SimpleMatch -Quiet 'settings: page ready')
+          } until (($ready -and $win -ne [IntPtr]::Zero) -or (Get-Date) -gt $deadline)
+          if (-not $ready -or $win -eq [IntPtr]::Zero) { throw 'Native Settings did not become visible and ready' }
+          $desk = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+          $w = [Math]::Min(1080, $desk.Width - 26)
+          $h = [Math]::Min(830, $desk.Height - 24)
+          [void][PecoPhoto]::SetWindowPos($win,[IntPtr](-1),$desk.X+10,$desk.Y+8,$w,$h,0x40)
+          [void][PecoPhoto]::SetForegroundWindow($win)
+          Start-Sleep -Milliseconds 700
+          $root = [System.Windows.Automation.AutomationElement]::FromHandle($win)
+          function Find-Link([string]$name) {
+            $n = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
+            $t = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Hyperlink)
+            $both = New-Object System.Windows.Automation.AndCondition($n,$t)
+            return $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $both)
+          }
+          function Shot([string]$name) {
+            $r = [PecoPhoto+Rect]::new()
+            if (-not [PecoPhoto]::GetWindowRect($win,[ref]$r)) { throw 'No window rect' }
+            $x = [Math]::Max($desk.Left,$r.Left+8); $y = [Math]::Max($desk.Top,$r.Top)
+            $cw = [Math]::Min($desk.Right,$r.Right-8)-$x
+            $ch = [Math]::Min($desk.Bottom,$r.Bottom-8)-$y
+            if ($cw -lt 480 -or $ch -lt 350) { throw 'Settings are not visible at readable size' }
+            [void][PecoPhoto]::SetCursorPos($desk.Left,$desk.Top)
+            $bitmap = [System.Drawing.Bitmap]::new($cw,$ch)
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            try { $graphics.CopyFromScreen($x,$y,0,0,$bitmap.Size); $bitmap.Save((Join-Path $output $name),[System.Drawing.Imaging.ImageFormat]::Png) }
+            finally { $graphics.Dispose(); $bitmap.Dispose() }
+          }
+          $general = Arab '0639 0627 0645'
+          $rules = Arab '0642 0648 0627 0639 062f 0020 0627 0644 0641 0631 0632'
+          $layout = Arab '0627 0644 062a 062e 0637 064a 0637 0020 0648 0627 0644 0646 0633 062e 0020 0627 0644 0627 062d 062a 064a 0627 0637 064a 0629'
+          $first = Find-Link $general
+          if ($null -eq $first) { Write-Warning 'UI Automation Arabic general label unavailable; verify by visual inspection' }
+          Shot '01-PecoFence-Arabic-General.png'
+          foreach ($page in @(@($rules,'02-PecoFence-Arabic-Rules.png'),@($layout,'03-PecoFence-Arabic-Layout.png'))) {
+            $el=Find-Link $page[0]
+            if ($null -eq $el) { Write-Warning 'Arabic navigation link not exposed'; continue }
+            $bounds=$el.Current.BoundingRectangle
+            if ($bounds.IsEmpty -or $bounds.Width -lt 10) { continue }
+            [void][PecoPhoto]::SetCursorPos([int]($bounds.X+$bounds.Width/2),[int]($bounds.Y+$bounds.Height/2))
+            [PecoPhoto]::mouse_event(2,0,0,0,[IntPtr]::Zero)
+            [PecoPhoto]::mouse_event(4,0,0,0,[IntPtr]::Zero)
+            Start-Sleep -Milliseconds 850
+            Shot $page[1]
+          }
+          Get-ChildItem $output | Select-Object Name,Length
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: PecoFence-Arabic-Actual-Windows-Screens
+          path: captures/*.png
+          if-no-files-found: error
+          retention-days: 7
