@@ -9,7 +9,7 @@ use super::*;
 impl App {
     /// Switches 「临时显示 Windows 桌面」 on or off; `reason` (a fixed text) goes to the log.
     pub(super) fn set_windows_desktop(&mut self, on: bool, reason: &'static str) {
-        if on == self.windows_desktop {
+        if on == self.windows_desktop || super::presentation::active() {
             return;
         }
         self.end_peek_now();

@@ -997,6 +997,7 @@ impl App {
 
     /// 「显示/隐藏所有栅栏」 from the tray menu, a command or the CLI; `reason` names which.
     pub fn toggle_all_fences(&mut self, reason: &'static str) {
+        if super::presentation::active() { return; }
         // 「显示所有栅栏」 while 「临时显示 Windows 桌面」 is on ends it (the icons go again).
         if self.windows_desktop {
             self.set_windows_desktop(false, "fences shown");

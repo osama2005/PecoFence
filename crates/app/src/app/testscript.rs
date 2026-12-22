@@ -11,6 +11,7 @@
 //! feedback-info              log what the 「反馈」 form would send besides the user's text
 //! message <json>             send the same JSON command as the settings WebView
 //! quick-hide | quick-show    the desktop double-click toggle
+//! presentation-hotkey        post the same registered hotkey message as the OS
 //! peek | end-peek            Peek overlay
 //! pin-test-windows           keep debug audit windows above other apps without an overlay
 //! roll <title> | unroll <title>
@@ -369,6 +370,14 @@ impl App {
                     if hidden != want_hidden {
                         self.toggle_all_fences("test script");
                     }
+                }
+                ["presentation-hotkey"] => {
+                    window::post_message(
+                        self.control.hwnd(),
+                        pecofence_platform::msg::WM_HOTKEY,
+                        super::HOTKEY_PRESENTATION as usize,
+                        0,
+                    );
                 }
                 ["peek"] => self.queue.push(Command::TogglePeek),
                 // The Store edition gets no registry notifications: follow virtual-desktop

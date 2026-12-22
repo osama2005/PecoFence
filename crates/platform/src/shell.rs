@@ -1536,7 +1536,7 @@ fn premultiply_if_straight(bgra: &mut [u8]) {
 
 /// Minifies `source` to fit `max_px` (Fant) and converts it to tightly packed premultiplied
 /// BGRA.
-unsafe fn wic_to_bgra(
+pub(crate) unsafe fn wic_to_bgra(
     factory: &IWICImagingFactory,
     mut source: IWICBitmapSource,
     max_px: u32,
