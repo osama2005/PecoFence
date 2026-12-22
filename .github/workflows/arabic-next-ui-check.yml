@@ -1,0 +1,54 @@
+name: PecoFence next Arabic UI checks
+
+on:
+  push:
+    branches: [peconext-ui]
+    paths: ['.github/workflows/arabic-next-ui-check.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pecofence-arabic-next-ui-windows
+  cancel-in-progress: true
+
+jobs:
+  portable:
+    if: github.repository == 'osama2005/PecoFence'
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Pin the reviewed Arabic final source
+        shell: pwsh
+        env:
+          REVIEWED_SOURCE: 'be200d20f2c78a5f7a3928854ed4d83631d5d6ea'
+        run: |
+          $actual = git rev-parse HEAD^
+          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:REVIEWED_SOURCE) { throw 'Unexpected preview source' }
+          $changed = @(git diff-tree --no-commit-id --name-only -r HEAD)
+          if ($LASTEXITCODE -ne 0 -or $changed.Count -ne 1 -or $changed[0] -cne '.github/workflows/arabic-next-ui-check.yml') {
+            throw 'Unreviewed source changes on build commit'
+          }
+      - name: Install Rust 1.95.0 MSVC and verify tool versions
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.95.0-x86_64-pc-windows-msvc --profile minimal
+          if ($LASTEXITCODE -ne 0) { throw 'Rust setup failed' }
+          "RUSTUP_TOOLCHAIN=1.95.0-x86_64-pc-windows-msvc" >> $env:GITHUB_ENV
+          rustc +1.95.0-x86_64-pc-windows-msvc --version --verbose
+          if ($LASTEXITCODE -ne 0) { throw 'Unexpected Rust' }
+          python --version
+          node --version
+      - name: Check Arabic catalog and test app workspace
+        shell: pwsh
+        run: |
+          python scripts/check-locales.py
+          if ($LASTEXITCODE -ne 0) { throw 'Catalog parity failed' }
+          node scripts/test-arabic-catalog.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Arabic locale smoke failed' }
+          cargo test --locked --workspace
+          if ($LASTEXITCODE -ne 0) { throw 'Rust tests failed' }
