@@ -998,7 +998,29 @@
       <div class="card"><div class="l"><span class="ic">&#xE8CB;</span><div><div class="t">新项目出现在桌面时自动归类</div><div class="s">条件是“快捷方式目标包含”的规则先匹配，其余按列表顺序；都不符合的放进“桌面”栅栏</div></div></div><div class="toggle" role="switch" tabindex="0" data-bind="rules.keepUpdated"></div></div>
       <div class="card"><div class="l"><span class="ic">&#xE718;</span><div><div class="t">不符合任何规则的项目</div><div class="s">应用规则时，已在某个栅栏里但不符合任何规则的项目放在哪里；不符合规则的新项目总是放进“桌面”栅栏</div></div></div>
         <select data-bind="rules.unmatched"><option value="defaultTarget">回到“桌面”栅栏</option><option value="stay">留在当前栅栏</option></select></div>
-      <div class="card"><div class="l"><span class="ic">&#xE8AB;</span><div><div class="t">立即对桌面上的全部项目应用规则</div><div class="s">手动放进栅栏的项目保持原位</div></div></div><button id="applyRules">立即应用</button></div>
+      <div class="card"><div class="l"><span class="ic">&#xE8B7;</span><div><div class="t">桌面收件箱</div><div class="s" id="inboxReviewCount" aria-live="polite"></div></div></div><button id="inboxReviewMode">新文件先进收件箱</button></div>
+      <div class="card"><div class="l"><span class="ic">&#xE8AB;</span><div><div class="t">应用前预览整理结果</div><div class="s">手动放进栅栏的项目保持原位</div></div></div><button id="applyRules">预览整理</button></div>
+      <div id="rulesReviewPanel" class="card stack" hidden>
+        <div class="s" id="rulesReviewStatus" aria-live="polite"></div>
+        <div id="rulesReviewRows" style="max-block-size: 19rem; overflow: auto;"></div>
+        <div class="actions">
+          <button id="rulesReviewAll">全选</button>
+          <button id="rulesReviewNone">取消全选</button>
+          <button class="accent" id="rulesReviewApply" disabled>应用所选项目</button>
+          <button id="rulesReviewUndo" hidden>撤销本次整理</button>
+        </div>
+      </div>
+      <div class="card stack">
+        <div class="l"><span class="ic">&#xEA99;</span><div><div class="t">清理前检查</div><div class="s">仅检查最后修改和从 PecoFence 打开的时间，无法判断其他程序的访问。不会移动或删除文件。</div></div></div>
+        <div class="actions">
+          <select id="staleDesktopDays" aria-label="检查天数">
+            <option value="30">30 天</option><option value="60">60 天</option><option value="90">90 天</option>
+          </select>
+          <button id="staleDesktopScan">检查桌面文件</button>
+        </div>
+        <div class="s" id="staleDesktopStatus" aria-live="polite" hidden></div>
+        <div id="staleDesktopRows" style="max-block-size: 19rem; overflow: auto;"></div>
+      </div>
       <h3>快速添加</h3>
       <div class="card stack"><div class="l"><span class="ic">&#xE8F4;</span><div><div class="t">一键创建栅栏并添加规则</div><div class="s">“待清理”只归拢 30 天没用过的安装包和压缩包，不删除任何文件</div></div></div>
         <div class="chips" id="templates">
@@ -1076,6 +1098,17 @@
       <div class="group">
         <div class="card"><div class="l"><span class="ic">&#xE722;</span><div><div class="t">把当前布局存为快照</div><div class="s">记录所有栅栏的位置、大小和内容，随时恢复</div></div></div>
           <div class="actions"><input type="text" id="snapName" aria-label="快照名称（可选）" placeholder="快照名称（可选）"><button class="accent" id="snapSave">保存快照</button></div></div>
+      <div class="card stack" id="workspaceProfileCard" hidden>
+        <div class="l"><span class="ic">&#xE8A7;</span><div><div class="t">切换工作区布局</div><div class="s">从自己保存的布局中选择；不会移动磁盘上的文件。</div></div></div>
+        <div class="actions">
+          <select id="workspaceProfile" aria-label="已保存的工作区"></select>
+          <button id="workspaceSwitch">切换布局</button>
+        </div>
+        <div class="actions">
+          <select id="workspaceProfileMonitor" aria-label="所选显示器"></select>
+          <button id="workspaceRestoreMonitor">仅恢复所选显示器</button>
+        </div>
+      </div>
         <div class="rows" id="snapList"></div>
       </div>
       <h3 id="swapHeading">多显示器</h3>
@@ -3436,7 +3469,111 @@
     document.getElementById('nrName').value = ''; document.getElementById('nrValue').value = '';
     panel.querySelectorAll('.cond:not(#nrCond)').forEach(b => b.remove());
   };
-  document.getElementById('applyRules').onclick = () => send({ type: 'action', name: 'applyRules' });
+  const rulesReviewPanel = document.getElementById('rulesReviewPanel');
+  const rulesReviewRows = document.getElementById('rulesReviewRows');
+  const rulesReviewStatus = document.getElementById('rulesReviewStatus');
+  const rulesReviewApply = document.getElementById('rulesReviewApply');
+  const rulesReviewUndo = document.getElementById('rulesReviewUndo');
+  const rulesReviewAll = document.getElementById('rulesReviewAll');
+  const rulesReviewNone = document.getElementById('rulesReviewNone');
+  let reviewedMoves = [];
+  let ruleUndoId = null;
+  function reviewCount(shown, total) {
+    return tf("显示 {0} 个，共 {1} 个", String(shown), String(total));
+  }
+  function reviewButtons() {
+    rulesReviewApply.disabled = !rulesReviewRows.querySelector('input:checked');
+    const empty = !rulesReviewRows.querySelector('input');
+    rulesReviewAll.disabled = empty;
+    rulesReviewNone.disabled = empty;
+  }
+  function setReviewChoices(checked) {
+    rulesReviewRows.querySelectorAll('input').forEach(box => { box.checked = checked; });
+    reviewButtons();
+  }
+  function renderRulesReview(m) {
+    rulesReviewPanel.hidden = false;
+    reviewedMoves = [];
+    rulesReviewRows.replaceChildren();
+    const frag = document.createDocumentFragment();
+    for (const row of m.rows) {
+      const label = document.createElement('label');
+      label.className = 'card l';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = true;
+      box.addEventListener('change', reviewButtons);
+      const detail = document.createElement('span');
+      detail.dir = 'auto';
+      detail.textContent = row.name;
+      if (row.path) detail.title = row.path;
+      const route = document.createElement('bdi');
+      route.className = 's';
+      route.textContent = tf("从 {0} 到 {1}", row.from, row.to);
+      label.append(box, detail, route);
+      reviewedMoves.push({ box, move: row.move });
+      frag.append(label);
+    }
+    rulesReviewRows.append(frag);
+    rulesReviewStatus.textContent = m.rows.length ? reviewCount(m.rows.length, m.total) : t("没有需要整理的项目，图标都已按规则放好。");
+    rulesReviewUndo.hidden = ruleUndoId == null;
+    reviewButtons();
+  }
+  function renderInboxReview() {
+    if (!state) return;
+    const mode = document.getElementById('inboxReviewMode');
+    mode.textContent = t(state.rules.keepUpdated ? "新文件先进收件箱" : "恢复自动归类");
+    document.getElementById('inboxReviewCount').textContent = tf("收件箱现有 {0} 个文件或文件夹", String(state.inboxReviewCount || 0));
+  }
+  document.getElementById('inboxReviewMode').onclick = () => {
+    if (!state) return;
+    state.rules.keepUpdated = !state.rules.keepUpdated;
+    send({ type: 'setRules', rules: state.rules });
+    renderInboxReview();
+    bindAll();
+  };
+  document.getElementById('applyRules').onclick = () => send({ type: 'action', name: 'previewRules' });
+  rulesReviewAll.onclick = () => setReviewChoices(true);
+  rulesReviewNone.onclick = () => setReviewChoices(false);
+  rulesReviewApply.onclick = () => {
+    const moves = reviewedMoves.filter(row => row.box.checked).map(row => row.move);
+    if (!moves.length) return;
+    reviewedMoves = [];
+    rulesReviewRows.replaceChildren();
+    reviewButtons();
+    send({ type: 'action', name: 'applyReviewedRules', moves });
+  };
+  rulesReviewUndo.onclick = () => {
+    if (ruleUndoId == null) return;
+    send({ type: 'action', name: 'undoReviewedRules', id: ruleUndoId });
+    ruleUndoId = null;
+    rulesReviewUndo.hidden = true;
+  };
+  document.getElementById('staleDesktopScan').onclick = () => {
+    send({ type: 'action', name: 'reviewStaleDesktop', days: Number(document.getElementById('staleDesktopDays').value) });
+  };
+  function renderStaleDesktop(m) {
+    const box = document.getElementById('staleDesktopRows');
+    box.replaceChildren();
+    const frag = document.createDocumentFragment();
+    for (const row of m.rows) {
+      const line = document.createElement('div');
+      line.className = 'card l';
+      const name = document.createElement('bdi');
+      name.textContent = row.name;
+      name.title = row.path || row.name;
+      const date = document.createElement('span');
+      date.className = 's';
+      date.textContent = tf("最后修改：{0}", row.modified) + ' · ' +
+        (row.lastOpened ? tf("从 PecoFence 打开：{0}", row.lastOpened) : t("没有从 PecoFence 打开的记录"));
+      line.append(name, date);
+      frag.append(line);
+    }
+    box.append(frag);
+    const status = document.getElementById('staleDesktopStatus');
+    status.hidden = false;
+    status.textContent = m.rows.length ? reviewCount(m.rows.length, m.total) : t("没有符合检查条件的文件。");
+  }
   document.getElementById('newScript').onclick = () => send({ type: 'action', name: 'newScript' });
   document.getElementById('scriptGuide').onclick = () => send({ type: 'action', name: 'scriptGuide' });
   document.querySelectorAll('#templates [data-template]').forEach(b => { b.onclick = () => send({ type: 'action', name: 'addTemplate', template: b.dataset.template }); });
@@ -3444,6 +3581,24 @@
   document.getElementById('cfgExport').onclick = () => send({ type: 'action', name: 'exportConfig' });
   document.getElementById('cfgImport').onclick = () => send({ type: 'action', name: 'importConfig' });
   document.getElementById('swapDo').onclick = () => { const a = document.getElementById('swapA').value, b = document.getElementById('swapB').value; if (a && b && a !== b) send({ type: 'action', name: 'swapMonitors', a, b }); else toast(t("请选择两个不同的显示器"), true); };
+  const workspaceProfile = document.getElementById('workspaceProfile');
+  const workspaceProfileMonitor = document.getElementById('workspaceProfileMonitor');
+  document.getElementById('workspaceSwitch').onclick = () => {
+    if (workspaceProfile.value) send({ type: 'action', name: 'restoreSnapshot', id: workspaceProfile.value });
+  };
+  document.getElementById('workspaceRestoreMonitor').onclick = () => {
+    if (workspaceProfile.value && workspaceProfileMonitor.value) {
+      send({ type: 'action', name: 'restoreWorkspaceMonitor', id: workspaceProfile.value, monitor: workspaceProfileMonitor.value });
+    }
+  };
+  function profileOptions(select, items, label) {
+    const current = select.value;
+    const html = items.map(m => '<option value="' + esc(m.id) + '">' + esc(label(m)) + '</option>').join('');
+    if (select.innerHTML !== html) {
+      select.innerHTML = html;
+      if (items.some(m => m.id === current)) select.value = current;
+    }
+  }
   function renderLayout() {
     const sl = document.getElementById('snapList');
     const focus = focusBookmark(sl), tops = rowTops(sl);
@@ -3464,6 +3619,11 @@
     restoreFocus(sl, focus);
     glideRows(sl, tops);
     const mons = state.monitors || [];
+    const profiles = snaps.filter(s => !s.auto).slice().reverse();
+    document.getElementById('workspaceProfileCard').hidden = !profiles.length;
+    profileOptions(workspaceProfile, profiles, m => m.name);
+    profileOptions(workspaceProfileMonitor, mons, m => m.label);
+    document.getElementById('workspaceRestoreMonitor').disabled = !mons.length;
     document.getElementById('swapHeading').style.display = mons.length >= 2 ? '' : 'none';
     document.getElementById('swapCard').style.display = mons.length >= 2 ? '' : 'none';
     const opts = mons.map(m => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('');
@@ -4321,7 +4481,7 @@
       document.getElementById('rateCard').hidden = !m.storeEdition;
       renderWorkspaceSummary(m.fences.length, m.itemCount);
       document.getElementById('cfgPath').textContent = m.configPath;
-      bindAll(); bindThemeStyle(); bindCustomTheme(); bindFont(); bindDesktopIcons(); bindRollExpand(); bindIconTint(); renderDependents(); renderFences(); renderRules(); renderLayout(); renderTools(); updateKind(); renderAppearance(); renderDesktopIconsStatus(); renderStartupNote(); renderWindowsDesktopHotkey();
+      bindAll(); bindThemeStyle(); bindCustomTheme(); bindFont(); bindDesktopIcons(); bindRollExpand(); bindIconTint(); renderDependents(); renderFences(); renderRules(); renderInboxReview(); renderLayout(); renderTools(); updateKind(); renderAppearance(); renderDesktopIconsStatus(); renderStartupNote(); renderWindowsDesktopHotkey();
       update = m.update; renderUpdate();
       drawnSoon();
     } else if (m.type === 'localPluginPreview') {
@@ -4331,10 +4491,20 @@
       // being typed).
       plPics.set(m.sha256, m.data ? 'data:image/png;base64,' + m.data : null);
       document.querySelectorAll(`#pluginList .pl-pic[data-picture="${CSS.escape(m.sha256)}"]`).forEach(plPicture);
+    } else if (m.type === 'rulesReview') {
+      renderRulesReview(m);
+    } else if (m.type === 'staleDesktopReview') {
+      renderStaleDesktop(m);
+    } else if (m.type === 'rulesReviewStale' || m.type === 'rulesReviewApplied') {
+      rulesReviewStatus.textContent = m.text;
+      if (m.type === 'rulesReviewApplied') ruleUndoId = m.undoId;
+      rulesReviewUndo.hidden = ruleUndoId == null;
     } else if (m.type === 'workspaceSummary') {
       if (!state) return;
       state.itemCount = m.itemCount;
+      state.inboxReviewCount = m.inboxReviewCount;
       renderWorkspaceSummary(m.fenceCount, m.itemCount);
+      renderInboxReview();
     } else if (m.type === 'showFence') showFence(m.id);
     else if (m.type === 'showPage') {
       showPage(m.page);
